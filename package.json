@@ -1,0 +1,31 @@
+{
+  "name": "dhaga",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "One thread from leaf to mandi - smart crop advisory and harvest logistics for Niphad taluka, Nashik",
+  "scripts": {
+    "dev": "vite web --port 5180",
+    "build": "vite build web",
+    "preview": "vite preview web --port 5180",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepare:field": "python ml/prepare_field.py",
+    "train": "python ml/train.py"
+  },
+  "dependencies": {
+    "lucide-react": "^0.563.0",
+    "onnxruntime-web": "^1.31.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.1",
+    "@vitejs/plugin-react": "^6.0.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  }
+}
