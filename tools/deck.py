@@ -178,48 +178,62 @@ thr = int(M["threshold"] * 100)
 # ------------------------------------------------------------------ 1 title
 
 s = slide()
-panel(s, 0, 0, W, 4.9 * IN, RGBColor(0x2B, 0x23, 0x1D))
-text(s, MARGIN, 1.15 * IN, 13 * IN, 0.4 * IN,
+panel(s, 0, 0, W, 4.55 * IN, RGBColor(0x2B, 0x23, 0x1D))
+text(s, MARGIN, 0.95 * IN, 13 * IN, 0.4 * IN,
      "VISHWANOVA 2.0  ·  MIT WORLD PEACE UNIVERSITY, PUNE  ·  ROUND 1", size=11, bold=True,
      colour=RGBColor(0xB8, 0xA6, 0x90), space=1)
-text(s, MARGIN, 1.62 * IN, 14 * IN, 1.7 * IN, "Dhaga · धागा", size=78, bold=True, font=DISP, colour=PAPER)
-text(s, MARGIN, 3.25 * IN, 13 * IN, 0.6 * IN, "One thread from leaf to mandi.", size=23, italic=True,
+text(s, MARGIN, 1.4 * IN, 14 * IN, 1.7 * IN, "Dhaga · धागा", size=74, bold=True, font=DISP, colour=PAPER)
+text(s, MARGIN, 2.92 * IN, 13 * IN, 0.6 * IN, "One thread from leaf to mandi.", size=22, italic=True,
      font=DISP, colour=RGBColor(0xE4, 0xD9, 0xC8))
-text(s, MARGIN, 3.78 * IN, 13 * IN, 0.5 * IN, "पानापासून बाजारापर्यंत एकच धागा.", size=18,
+text(s, MARGIN, 3.42 * IN, 13 * IN, 0.5 * IN, "पानापासून बाजारापर्यंत एकच धागा.", size=17,
      colour=RGBColor(0xB8, 0xA6, 0x90))
-text(s, W - MARGIN - int(5.6 * IN), 1.6 * IN, 5.6 * IN, 3 * IN,
-     [("A working prototype for Niphad taluka, Nashik: smart crop advisory, on-device disease "
-       "detection, Marathi query support, a measured practice layer and pooled harvest transport — "
-       "on one farmer record.", {})],
+text(s, W - MARGIN - int(5.4 * IN), 1.45 * IN, 5.4 * IN, 2.8 * IN,
+     "A working prototype for Niphad taluka, Nashik: smart crop advisory, on-device disease "
+     "detection, Marathi query support, a measured practice layer and pooled harvest transport — "
+     "on one farmer record.",
      size=12.5, colour=RGBColor(0xC9, 0xBD, 0xAC), space=1.45, align=PP_ALIGN.RIGHT)
 
-cap(s, MARGIN, 5.35 * IN, 4 * IN, "The team")
-for i, (name, role, link) in enumerate([
-    ("Jeevesh Bodhani", "AI & Data Science, DJSCE", "github.com/vizsh"),
-    ("Shreyas Kale", "AI & Data Science, DJSCE", "github.com/shreyascoder2006"),
-    ("Swayam Panchal", "AI & Data Science, DJSCE", "github.com/SDP42"),
-    ("Rishit Lahoti", "AI & Data Science, DJSCE", "github.com/Rishit1105"),
-]):
-    y = 5.72 * IN + i * 0.78 * IN
-    text(s, MARGIN, y, 4.4 * IN, 0.3 * IN, name, size=14, bold=True, font=DISP)
-    text(s, MARGIN, y + int(0.28 * IN), 4.4 * IN, 0.45 * IN,
-         [(role, {"size": 10, "colour": MUTED}), (link, {"size": 10, "colour": RUST})], space=1.15)
+# ---- the links, front and centre
+cap(s, MARGIN, 4.95 * IN, 6 * IN, "Everything, in one place")
+LINKS = [
+    ("Prototype — run it in two commands", "github.com/shreyascoder2006/vishwanova",
+     "npm install  ·  npm run dev  →  localhost:5180.  No server, no database, no API key."),
+    ("Demo video — 4 min 50 s, narrated", "2 Demo video / Dhaga_Demo_TeamOutliers.mp4",
+     "Recorded against the running prototype, not slides. Also in the repository under docs/."),
+    ("Project report — 26 pages", "3 Project report / Dhaga_Project_Report_TeamOutliers.pdf",
+     "Problem, method, every measurement, the provenance table, and the honest limits."),
+    ("This presentation", "1 Presentation / Dhaga_VishwaNova_TeamOutliers.pptx",
+     "Twelve slides. The PDF alongside it is the same deck."),
+    ("Screenshots", "4 Screenshots /",
+     "Every screen of both surfaces at full resolution."),
+]
+for i, (title, where, note) in enumerate(LINKS):
+    y = 5.4 * IN + i * 0.98 * IN
+    panel(s, MARGIN, y, 12.1 * IN, 0.86 * IN, PANEL if i % 2 == 0 else RGBColor(0xF8, 0xF4, 0xEC))
+    text(s, MARGIN + int(0.35 * IN), y + int(0.13 * IN), 4.6 * IN, 0.3 * IN, title, size=12.5, bold=True)
+    text(s, MARGIN + int(0.35 * IN), y + int(0.46 * IN), 4.6 * IN, 0.3 * IN, where, size=10, colour=RUST, bold=True)
+    text(s, MARGIN + int(5.3 * IN), y + int(0.26 * IN), 6.5 * IN, 0.5 * IN, note, size=10.5, colour=MUTED, space=1.2)
 
-panel(s, MARGIN + int(5.2 * IN), 5.3 * IN, 6.2 * IN, 4.9 * IN)
-cap(s, MARGIN + int(5.55 * IN), 5.6 * IN, 5 * IN, "What is in this folder")
-for i, (t1, t2) in enumerate([
-    ("Prototype", "runs in a browser, offline, on the real taluka"),
-    ("Demo video", "five minutes, the whole flow end to end"),
-    ("Project report", "problem, method, measurements, limits"),
-    ("Source", "github.com/shreyascoder2006/vishwanova"),
-    ("Model", f"MobileNetV3, 14 classes, {lab:.1f}% lab / {fld:.1f}% field"),
-    ("Data", "OpenStreetMap + ERA5 for Niphad, kharif 2026"),
-]):
-    y = 6.0 * IN + i * 0.62 * IN
-    text(s, MARGIN + int(5.55 * IN), y, 1.6 * IN, 0.3 * IN, t1, size=12, bold=True)
-    text(s, MARGIN + int(7.2 * IN), y, 4.1 * IN, 0.4 * IN, t2, size=11, colour=MUTED, space=1.15)
+pic(s, "qr-repo", MARGIN + int(12.55 * IN), 5.4 * IN, w=1.5 * IN)
+text(s, MARGIN + int(12.55 * IN), 7.02 * IN, 1.5 * IN, 0.5 * IN, "Source and\nprototype", size=9,
+     colour=MUTED, align=PP_ALIGN.CENTER, space=1.2)
 
-pic(s, "cover", W - MARGIN - int(7.4 * IN), 5.3 * IN, w=7.4 * IN)
+panel(s, MARGIN + int(14.4 * IN), 4.85 * IN, 3.9 * IN, 5.4 * IN, RGBColor(0x2B, 0x23, 0x1D))
+cap(s, MARGIN + int(14.75 * IN), 5.15 * IN, 3.2 * IN, "Team Outliers", RGBColor(0xB8, 0xA6, 0x90))
+for i, (name, link) in enumerate([
+    ("Jeevesh Bodhani", "github.com/vizsh"),
+    ("Shreyas Kale", "github.com/shreyascoder2006"),
+    ("Swayam Panchal", "github.com/SDP42"),
+    ("Rishit Lahoti", "github.com/Rishit1105"),
+]):
+    y = 5.6 * IN + i * 0.78 * IN
+    text(s, MARGIN + int(14.75 * IN), y, 3.3 * IN, 0.3 * IN, name, size=13, bold=True, font=DISP, colour=PAPER)
+    text(s, MARGIN + int(14.75 * IN), y + int(0.28 * IN), 3.3 * IN, 0.3 * IN, link, size=9.5,
+         colour=RGBColor(0xB8, 0xA6, 0x90))
+rule(s, MARGIN + int(14.75 * IN), 8.95 * IN, 3.2 * IN, RGBColor(0x4A, 0x3E, 0x34))
+text(s, MARGIN + int(14.75 * IN), 9.15 * IN, 3.3 * IN, 1 * IN,
+     "B.Tech, AI & Data Science\nDwarkadas J. Sanghvi College of Engineering, Mumbai",
+     size=10, colour=RGBColor(0xB8, 0xA6, 0x90), space=1.35)
 foot(s, 1)
 
 # ------------------------------------------------------------------ 2 problem in numbers
