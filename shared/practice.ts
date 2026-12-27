@@ -15,7 +15,7 @@
  */
 
 import type { PlotState, Scheme, Season } from './types.ts';
-import { daysBetween } from './weather.ts';
+import { groupOf } from './rules.ts';
 
 export type PracticeId = 'skip_before_rain' | 'spray_in_window' | 'rotate_group' | 'trap_before_spray' | 'drip_schedule' | 'residue_clear';
 
@@ -39,8 +39,13 @@ const RUPEES_PER_KILOLITRE = 3.2;
 
 export function practicesFor(state: PlotState, season: Season): Practice[] {
   const savedKl = state.litresSaved / 1000;
-  const sprayWindowsHit = state.lastSpray ? 1 : 0;
-  const residueOk = state.safeToPickFrom && state.expectedPicking ? daysBetween(state.safeToPickFrom, state.expectedPicking) >= 0 : true;
+  const held = state.sprays.filter((s) => !s.washed.washed);
+  const lost = state.sprays.find((s) => s.washed.washed);
+  // The FRAC group is on the label; a change of group between one spray and the next is a rotation.
+  const groups = state.sprays.map((s) => groupOf(s.product));
+  const turns = groups.filter((g, i) => i > 0 && g !== groups[i - 1]).length;
+  const early = season.lots.filter((l) => l.plotId === state.plot.id && l.sprays.length > 0);
+  const lots = season.lots.filter((l) => l.plotId === state.plot.id);
 
   return [
     {
@@ -60,10 +65,14 @@ export function practicesFor(state: PlotState, season: Season): Practice[] {
       nameMr: 'कोरड्या वेळेत फवारणी केली',
       why: 'A spray rained on within four hours is money washed into the soil, and the disease keeps going.',
       whyMr: 'चार तासांत पाऊस आला तर फवारणी वाया जाते आणि रोग तसाच वाढतो.',
-      done: sprayWindowsHit,
-      possible: 4,
-      payoff: state.lastSpray ? `Last spray on ${state.lastSpray.on} held` : 'No spray logged yet this season',
-      payoffMr: state.lastSpray ? `${state.lastSpray.on} ची फवारणी टिकली` : 'या हंगामात अजून फवारणीची नोंद नाही',
+      done: held.length,
+      possible: Math.max(1, state.sprays.length),
+      payoff: !state.sprays.length ? 'No spray logged yet this season'
+        : lost ? `${held.length} of ${state.sprays.length} held. The one on ${lost.on} met ${lost.washed.mm} mm of rain before it dried`
+        : `All ${held.length} sprays dried on the leaf`,
+      payoffMr: !state.sprays.length ? 'या हंगामात अजून फवारणीची नोंद नाही'
+        : lost ? `${state.sprays.length} पैकी ${held.length} टिकल्या. ${lost.on} ची फवारणी ${lost.washed.mm} मिमी पावसात धुऊन गेली`
+        : `सर्व ${held.length} फवारण्या पानावर टिकल्या`,
     },
     {
       id: 'rotate_group',
@@ -71,8 +80,8 @@ export function practicesFor(state: PlotState, season: Season): Practice[] {
       nameMr: 'औषधाचा गट बदलला',
       why: 'Using one group over and over is how a fungus stops responding to it, often within a season.',
       whyMr: 'एकच गट पुन्हा पुन्हा वापरल्याने बुरशीवर त्याचा परिणाम होईनासा होतो.',
-      done: 1,
-      possible: 3,
+      done: turns,
+      possible: Math.max(1, groups.length - 1),
       payoff: 'The spray that still works next month is worth more than the cheapest one today',
       payoffMr: 'पुढच्या महिन्यात चालणारे औषध आजच्या स्वस्त औषधापेक्षा मोलाचे',
     },
@@ -82,10 +91,14 @@ export function practicesFor(state: PlotState, season: Season): Practice[] {
       nameMr: 'प्रतीक्षा कालावधीनंतरच तोडणी',
       why: 'A lot that fails a residue test is rejected whole, and the buyer remembers the village, not the plot.',
       whyMr: 'उर्वरित अंश तपासणीत नापास झालेला संपूर्ण माल परत जातो; खरेदीदार गाव लक्षात ठेवतो.',
-      done: residueOk ? 1 : 0,
-      possible: 1,
-      payoff: residueOk ? 'Your lots clear their waiting periods' : 'A spray still inside its waiting period blocks your picking date',
-      payoffMr: residueOk ? 'तुमचा माल प्रतीक्षा कालावधी पूर्ण करतो' : 'एक फवारणी अजून प्रतीक्षा कालावधीत आहे',
+      done: lots.length - early.length,
+      possible: Math.max(1, lots.length),
+      payoff: !lots.length ? 'Nothing picked yet this season'
+        : early.length ? `The ${early[0].pickedOn} picking came inside a waiting period, so that lot is held back`
+        : 'Every lot cleared its waiting period',
+      payoffMr: !lots.length ? 'या हंगामात अजून तोडणी नाही'
+        : early.length ? `${early[0].pickedOn} ची तोडणी प्रतीक्षा कालावधीत झाली, म्हणून तो माल थांबवला आहे`
+        : 'सर्व मालाने प्रतीक्षा कालावधी पूर्ण केला',
     },
   ];
 }

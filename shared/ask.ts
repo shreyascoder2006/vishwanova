@@ -20,7 +20,7 @@
 
 import type { Lang, PlotState, Question, Season } from './types.ts';
 import type { Hourly } from './weather.ts';
-import { addDays, daysBetween, sprayWindows, summarise, washedOff } from './weather.ts';
+import { addDays, daysBetween, sprayWindows, summarise } from './weather.ts';
 import { NUTRIENTS, treatmentFor } from './rules.ts';
 import { perAcre } from './advisory.ts';
 
@@ -106,7 +106,8 @@ export function answer(
 
   switch (routed.topic) {
     case 'spray_failed': {
-      const s = state.lastSpray;
+      // The spray being asked about is the one the rain took, if there is one, not simply the last.
+      const s = state.sprays.findLast((x) => x.washed.washed) ?? state.sprays.at(-1);
       if (!s) {
         return {
           text: 'There is no spray in this plot\u2019s record yet, so I cannot say what happened. Log the spray you made and ask again.',
@@ -114,7 +115,7 @@ export function answer(
           evidence: [], confident: true,
         };
       }
-      const w = washedOff(weather, `${s.on}T07:00`);
+      const w = s.washed;
       const d = summarise(weather, s.on);
       ev.push(`Spray on ${s.on}: ${s.product}`, `${s.on}: ${d.rain} mm of rain, ${d.wetHours} wet hours`);
       if (w.washed) {
@@ -239,9 +240,9 @@ export function answer(
 
     case 'water_saved': {
       const v = season.water.byVillage.find((x) => x.village === plot.village);
-      ev.push(`This plot: ${(state.litresSaved / 1000).toFixed(1)} kilolitres kept in the ground`, `${plot.village}: ${v?.savedMl.toFixed(2) ?? 0} million litres across ${v?.plots ?? 0} plots`);
+      ev.push(`This plot: ${(state.litresSaved / 1000).toFixed(1)} kilolitres kept in the ground`, `${plot.village}: ${((v?.savedMl ?? 0) * 1000).toFixed(0)} kilolitres across ${v?.plots ?? 0} plots`);
       return {
-        text: `You have kept about ${(state.litresSaved / 1000).toFixed(1)} kilolitres in the ground this season by skipping irrigations before rain. ${plot.village} together has kept ${v?.savedMl.toFixed(2) ?? 0} million litres, against the village target of ${season.water.villageTargetMl} million.`,
+        text: `You have kept about ${(state.litresSaved / 1000).toFixed(1)} kilolitres in the ground this season by skipping irrigations before rain. ${plot.village} together has kept ${((v?.savedMl ?? 0) * 1000).toFixed(0)} kilolitres, against a village target of ${(season.water.villageTargetMl * 1000).toFixed(0)}.`,
         textMr: `पावसाआधी पाणी वगळल्यामुळे तुम्ही या हंगामात सुमारे ${(state.litresSaved / 1000).toFixed(1)} किलोलिटर पाणी वाचवले आहे. ${plot.village} गावाने मिळून ${v?.savedMl.toFixed(2) ?? 0} दशलक्ष लिटर वाचवले आहे.`,
         evidence: ev, confident: true,
       };

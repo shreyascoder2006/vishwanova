@@ -191,7 +191,5 @@ export const residueCheck = (lot: Lot, shipOn: string): { ok: boolean; blocking:
 };
 
 const addDaysLocal = (date: string, n: number): string => {
-  const d = new Date(`${date}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 };

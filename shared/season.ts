@@ -18,7 +18,8 @@ import type {
 import { stageAt } from './types.ts';
 import type { Hourly } from './weather.ts';
 import { addDays, dayOf, daysBetween, infectionPressure, summarise, washedOff } from './weather.ts';
-import { live, type FarmEvent as Ev } from './events.ts';
+import { live } from './events.ts';
+import type { FarmEvent as Ev } from './types.ts';
 import { treatmentFor } from './rules.ts';
 import type { Geo } from './geo.ts';
 import { cellId, cellCentre, distanceKm } from './geo.ts';
@@ -61,6 +62,15 @@ export const SEASON_START = '2026-07-20';
 /** The one farmer the demo follows. Her plot is the first one built, so it is stable across runs. */
 export const HERO_PLOT = 'plot-001';
 
+/** What an acre of each crop gives, in quintals, so an invented history is at least a plausible one. */
+const YIELD: Record<string, readonly [number, number]> = {
+  onion: [90, 130], wheat: [12, 19], gram: [5, 9], tomato: [160, 260], soybean: [6, 11], maize: [18, 30], grape: [80, 120],
+};
+const past = (season: string, crop: string, t: number) => {
+  const [lo, hi] = YIELD[crop];
+  return { season, crop, quintalsPerAcre: Math.round(lo + (hi - lo) * t) };
+};
+
 export function buildWorld(geo: Geo, seed = 'niphad-2026'): World {
   const rng = new Rng(seed);
   const people: Person[] = [];
@@ -92,8 +102,10 @@ export function buildWorld(geo: Geo, seed = 'niphad-2026'): World {
       irrigation: rng.chance(0.78) ? 'drip' : 'flood',
       sownOn: addDays(SEASON_START, isHero ? 0 : rng.int(-12, 16)),
       history: [
-        { season: 'Rabi 2025-26', crop: rng.pick(['onion', 'wheat', 'gram']), quintalsPerAcre: +rng.between(60, 140).toFixed(0) },
-        { season: 'Kharif 2025', crop: crop === 'grape' ? 'grape' : rng.pick(['tomato', 'soybean', 'maize']), quintalsPerAcre: +rng.between(90, 260).toFixed(0), note: isHero ? 'Late blight took the last two pickings' : undefined },
+        past('Rabi 2025-26', rng.pick(['onion', 'wheat', 'gram']), rng.between(0, 1)),
+        isHero
+          ? { ...past('Kharif 2025', rng.pick(['tomato', 'tomato', 'tomato']), rng.between(0, 1)), note: 'Late blight took the last two pickings' }
+          : past('Kharif 2025', crop === 'grape' ? 'grape' : rng.pick(['tomato', 'soybean', 'maize']), rng.between(0, 1)),
       ],
     });
   };
@@ -261,7 +273,7 @@ export function generateSeason(
     for (const p of pickings) {
       lots.push({
         id: p.lotId, plotId: plot.id, crop: plot.crop, kg: p.kg, crates: p.crates, pickedOn: p.on, grade: p.grade,
-        sprays: sprays.filter((s) => daysBetween(s.on, p.on) < s.waitDays).map((s) => ({ product: s.product, on: s.on, waitDays: s.waitDays })),
+        sprays: sprays.filter((s) => s.on <= p.on && daysBetween(s.on, p.on) < s.waitDays).map((s) => ({ product: s.product, on: s.on, waitDays: s.waitDays })),
         handovers: o.handovers.get(p.lotId) ?? [],
       });
     }
@@ -274,6 +286,10 @@ export function generateSeason(
       diseaseClass: disease > 0.04 ? diseaseClass : undefined,
       soilWater: +soilWater.toFixed(1),
       nextIrrigation: soilWater < capacity * 0.5 ? today : addDays(today, Math.max(1, Math.round((soilWater - capacity * 0.45) / 4))),
+      sprays: sprays.map((s) => ({
+        product: s.product, on: s.on, atHour: s.atHour, waitDays: s.waitDays,
+        washed: washedOff(weather, `${s.on}T${String(s.atHour).padStart(2, '0')}:00`),
+      })),
       lastSpray: lastSpray ? { product: lastSpray.product, on: lastSpray.on, waitDays: lastSpray.waitDays } : undefined,
       safeToPickFrom,
       expectedPicking: pickStart,
@@ -314,7 +330,8 @@ export function generateSeason(
   }
   const savedMl = [...byVillage.values()].reduce((a, b) => a + b.savedMl, 0);
   const water: WaterCommons = {
-    villageTargetMl: 180,
+    // One skipped watering on every plot, at the 5.1 kilolitres a drip plot here saves by it.
+    villageTargetMl: +((plots.length / Math.max(1, byVillage.size)) * 0.0051).toFixed(3),
     usedMl: +(plots.reduce((a, p) => a + p.plot.acres * 2.1, 0)).toFixed(1),
     savedMl: +savedMl.toFixed(2),
     households: plots.length,
@@ -336,8 +353,11 @@ export function generateSeason(
   }
   const wave: WaveWeek[] = [...weeks.entries()].sort().slice(0, 8).map(([week, m]) => {
     const crates = [...m.values()].reduce((a, b) => a + b, 0);
-    return { week, crates, byVillage: [...m.entries()].map(([village, c]) => ({ village, crates: c })).sort((a, b) => b.crates - a.crates), glut: crates > 9000 };
+    return { week, crates, byVillage: [...m.entries()].map(([village, c]) => ({ village, crates: c })).sort((a, b) => b.crates - a.crates), glut: false };
   });
+  // A glut is a week well above the others, whatever the size of the taluka's crop.
+  const mean = wave.reduce((a, w) => a + w.crates, 0) / Math.max(1, wave.length);
+  for (const [i, w] of wave.entries()) wave[i] = { ...w, glut: w.crates > mean * 1.7 };
 
   // Market. Prices move with what the Wave says is coming: a glut week prices lower.
   const market: MarketDay[] = [];
@@ -369,9 +389,7 @@ export function generateSeason(
 }
 
 export const weekOf = (date: string): string => {
-  const d = new Date(`${date}T00:00:00`);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
+  return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 };
 
 /**

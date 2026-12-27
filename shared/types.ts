@@ -255,6 +255,11 @@ export type PlotState = {
   readonly diseaseClass?: string;
   readonly soilWater: number;
   readonly nextIrrigation?: string;
+  /** Every spray logged on this plot, oldest first, and whether rain took it before it dried. */
+  readonly sprays: readonly {
+    product: string; on: string; atHour: number; waitDays: number;
+    washed: { washed: boolean; mm: number; afterHours: number };
+  }[];
   readonly lastSpray?: { product: string; on: string; waitDays: number };
   /** The earliest date a picking can be sold without breaking a waiting period. */
   readonly safeToPickFrom?: string;

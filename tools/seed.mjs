@@ -5,15 +5,16 @@
  * judge has to take the rest on trust. So this writes a season's worth of events — for Kavita's plot
  * in detail, and for the rest of the taluka in bulk — and it writes them against the real recorded
  * weather, so the story holds up when you check it. The spray that failed really was followed by
- * 7 mm of rain two hours later. The irrigation that was skipped really was skipped before rain that
+ * rain before it could dry. The irrigation that was skipped really was skipped before rain that
  * really fell.
  *
  * These are events of the same shape a phone produces; nothing downstream knows the difference.
  *
- *   node tools/seed.mjs
+ *   node --experimental-transform-types tools/seed.mjs
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { quote } from '../shared/transport.ts';
 
 const W = JSON.parse(readFileSync('data/season-weather.json', 'utf8'));
 const GEO = JSON.parse(readFileSync('data/niphad.json', 'utf8'));
@@ -63,25 +64,23 @@ const ev = (kind, plotId, on, by, body, hour = 8, device = 'seed01') => {
 
 const HERO = 'plot-001';
 
-// Find the day in the fortnight after the first spray when real rain washed it off.
-const sprayDay = '2026-08-13';
-let washDay = sprayDay;
-for (let i = 0; i < 4; i++) {
-  const d = addDays(sprayDay, i);
-  if (rainOn(d, 8, 10) > 2) { washDay = d; break; }
-}
+// She sprayed at 1 p.m. on the day she scanned it, and the recorded rain arrived before it dried.
+const sprayDay = '2026-08-11';
+const sprayHour = 13;
+const washMm = +rainOn(sprayDay, sprayHour, 4).toFixed(1);
+if (washMm <= 2) throw new Error(`the recorded rain does not wash this spray off: ${washMm} mm`);
 
 ev('irrigation', HERO, '2026-07-28', 'farmer', { litres: 4800, minutes: 95, method: 'drip' }, 6);
 ev('note', HERO, '2026-08-02', 'farmer', { text: 'Staking done, first flowers on.' }, 17);
 ev('scan', HERO, '2026-08-11', 'farmer', { cls: 'tomato_early_blight', confidence: 0.79, answered: true, ms: 182, offline: true, alternatives: [{ cls: 'tomato_septoria', p: 0.11 }], map: [] }, 9);
 ev('advisory', HERO, '2026-08-11', 'system', { kind: 'disease', product: 'Mancozeb 75% WP', waitDays: 15 }, 9);
-ev('spray', HERO, sprayDay, 'farmer', { product: 'Mancozeb 75% WP', reason: 'tomato_early_blight', atHour: 9, waitDays: 15 }, 9);
-ev('advisory', HERO, washDay, 'system', { kind: 'washed-off', rainMm: +rainOn(washDay, 8, 10).toFixed(1), product: 'Mancozeb 75% WP' }, 19);
+ev('spray', HERO, sprayDay, 'farmer', { product: 'Mancozeb 75% WP', reason: 'tomato_early_blight', atHour: sprayHour, waitDays: 15 }, sprayHour);
+ev('advisory', HERO, sprayDay, 'system', { kind: 'washed-off', rainMm: washMm, product: 'Mancozeb 75% WP' }, 19);
 ev('irrigation', HERO, '2026-08-21', 'farmer', { litres: 5200, minutes: 100, method: 'drip' }, 6);
 ev('question', HERO, '2026-08-22', 'farmer', {
   asked: 'माझी फवारणी का फसली?', understood: { topic: 'spray_failed', confidence: 0.86, lang: 'mr' }, confident: true, escalated: false,
-  answer: `You sprayed Mancozeb 75% WP on ${sprayDay} at 9 a.m. and ${rainOn(washDay, 8, 10).toFixed(0)} mm of rain fell on ${washDay} before it had four dry hours to dry on the leaf. It washed off. Spray again inside a dry window.`,
-  evidence: [`Spray recorded ${sprayDay} 09:00`, `${rainOn(washDay, 8, 10).toFixed(1)} mm recorded on ${washDay}`],
+  answer: `You sprayed Mancozeb 75% WP on ${sprayDay} at 1 p.m. and ${washMm} mm of rain fell within the next four hours. It washed off before it could dry on the leaf.`,
+  evidence: [`Spray recorded ${sprayDay} 13:00`, `${washMm} mm recorded in the four hours after`],
 }, 20);
 ev('scan', HERO, '2026-08-26', 'farmer', { cls: 'tomato_late_blight', confidence: 0.91, answered: true, ms: 171, offline: false, alternatives: [{ cls: 'tomato_early_blight', p: 0.05 }], map: [] }, 8);
 ev('spray', HERO, '2026-08-27', 'farmer', { product: 'Cymoxanil 8% + Mancozeb 64% WP', reason: 'tomato_late_blight', atHour: 7, waitDays: 10 }, 7);
@@ -130,7 +129,8 @@ for (let p = 2; p <= 214; p++) {
   if (r() < 0.31) ev('practice', plotId, addDays(SOWN, 30 + Math.floor(r() * 30)), 'farmer', { practice: 'skip_before_rain', litresSaved: 3000 + Math.floor(r() * 3800) }, 6);
   if (r() < 0.24) {
     const on = addDays(SOWN, 40 + Math.floor(r() * 18));
-    ev('picking', plotId, on, 'farmer', { crates: 6 + Math.floor(r() * 16), kg: 0, grade: r() < 0.7 ? 'A' : 'B', lotId: `lot-${String(p).padStart(3, '0')}-${on.replace(/-/g, '')}` }, 7);
+    const crates = 6 + Math.floor(r() * 16);
+    ev('picking', plotId, on, 'farmer', { crates, kg: crates * 20, grade: r() < 0.7 ? 'A' : 'B', lotId: `lot-${String(p).padStart(3, '0')}-${on.replace(/-/g, '')}` }, 7);
   }
   if (r() < 0.14) {
     const confident = r() < 0.72;
@@ -142,9 +142,41 @@ for (let p = 2; p <= 214; p++) {
   }
 }
 
+/* ------------------------------------------------------------- pooled transport, already on the road
+ * Synthetic like the farmers: bookings against the nine named vehicles, within each one's capacity,
+ * at the same prototype fare the app quotes, and a few lots part-way through their handovers. */
+
+const br = rng(77);
+const MARKETS = ['Pimpalgaon Baswant APMC', 'Lasalgaon APMC', 'Vashi, Navi Mumbai'];
+const CAP = [900, 1200, 1500];
+const STATUS = ['confirmed', 'confirmed', 'collected', 'confirmed', 'delivered', 'requested'];
+const lots = events.filter((e) => e.kind === 'picking' && e.plotId !== HERO);
+const load = new Map();
+lots.forEach((e, k) => {
+  const i = k % 9;
+  const kg = e.body.kg;
+  if ((load.get(i) ?? 0) + kg > CAP[i % 3] * 0.92) return;
+  load.set(i, (load.get(i) ?? 0) + kg);
+  const status = STATUS[Math.floor(br() * STATUS.length)];
+  const km = 14 + (i % 3 === 2 ? 160 : 0);
+  const id = `bk-s${String(k + 1).padStart(3, '0')}`;
+  const p = Number(e.plotId.slice(5)) - 1;
+  const vs = GEO.villages.filter((v) => v.name !== 'KANLAD');
+  ev('booking', e.plotId, '2026-09-17', 'farmer', {
+    id, lotId: e.body.lotId, plotId: e.plotId, farmerId: `p-${e.plotId.slice(5)}`, crop: 'tomato', kg, crates: e.body.crates,
+    from: vs[p % vs.length].name, to: MARKETS[i % 3], receiver: MARKETS[i % 3], deadline: '2026-09-19', runId: `run-${i + 1}`, status,
+    fare: quote(kg, km, CAP[i % 3]), history: [{ status: 'requested', at: '2026-09-17', by: 'farmer' }],
+  }, 18);
+  if (status === 'collected' || status === 'delivered') {
+    const short = br() < 0.3 ? 4 : 0;
+    ev('handover', e.plotId, '2026-09-18', 'driver', { lotId: e.body.lotId, at: '2026-09-18T05:40', from: 'Farm gate', to: 'Vehicle', kg, condition: 'good' }, 5);
+    if (status === 'delivered') ev('handover', e.plotId, '2026-09-18', 'driver', { lotId: e.body.lotId, at: '2026-09-18T07:55', from: 'Vehicle', to: 'Market yard', kg: kg - short, condition: short ? 'short' : 'good' }, 8);
+  }
+});
+
 events.sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
 writeFileSync('web/public/data/seed-events.json', JSON.stringify(events));
 const byKind = {};
 for (const e of events) byKind[e.kind] = (byKind[e.kind] ?? 0) + 1;
 console.log(events.length, 'events', byKind);
-console.log('washed-off day', washDay, rainOn(washDay, 8, 10).toFixed(1), 'mm');
+console.log('washed-off spray', sprayDay, washMm, 'mm');

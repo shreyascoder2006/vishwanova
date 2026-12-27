@@ -357,6 +357,10 @@ export const CLASS_LABELS: Readonly<Record<string, { en: string; mr: string }>> 
   pest_fruit_borer: { en: 'Fruit borer', mr: 'फळ अळी' },
 };
 
+/** The FRAC/IRAC group printed on the label, by product name. */
+export const groupOf = (product: string): string =>
+  TREATMENTS.flatMap((t) => t.options).find((o) => o.product === product)?.group ?? product;
+
 export const treatmentFor = (cls: string): Treatment | undefined =>
   TREATMENTS.find((t) => t.forClass === cls);
 

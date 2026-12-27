@@ -61,7 +61,7 @@ export function spreadForecast(
     (new Date(`${fromIso.slice(0, 16)}:00`).getTime() - new Date(`${weather.start}:00`).getTime()) / 3_600_000,
   );
   const acc = new Map<string, { total: number; peak: number; peakHour: number; from: string }>();
-  const timeline: SpreadRun['timeline'] = [];
+  const timeline: SpreadRun['timeline'][number][] = [];
 
   for (let h = 0; h < hours; h++) {
     const i = start + h;

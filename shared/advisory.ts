@@ -17,13 +17,13 @@ import type { SpreadRun } from './spread.ts';
 const id = (plotId: string, key: string, on: string) => `adv-${plotId}-${key}-${on}`;
 
 const when = (iso: string): string => {
-  const d = new Date(`${iso}:00`);
-  return `${String(d.getHours()).padStart(2, '0')}:00 on ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+  const d = new Date(`${iso}:00Z`);
+  return `${iso.slice(11, 16)} on ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
 };
 
 const whenMr = (iso: string): string => {
-  const d = new Date(`${iso}:00`);
-  return `${d.toLocaleDateString('mr-IN', { day: 'numeric', month: 'short' })} रोजी ${String(d.getHours()).padStart(2, '0')}:00 वाजता`;
+  const d = new Date(`${iso}:00Z`);
+  return `${d.toLocaleDateString('mr-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })} रोजी ${iso.slice(11, 16)} वाजता`;
 };
 
 /** Per-acre dose from the per-hectare label claim, rounded to something a farmer can measure. */

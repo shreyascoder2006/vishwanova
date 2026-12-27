@@ -39,6 +39,13 @@ export type Hour = {
 
 const HOUR_MS = 3_600_000;
 
+/**
+ * Every date and hour in the product is Niphad wall-clock time, so all arithmetic is done as if it
+ * were UTC. Parsing in the browser's own zone and printing with toISOString() shifts the answer by
+ * the local offset: in India that made every waiting period a day short and every hour 5½ hours out.
+ */
+export const ms = (iso: string): number => Date.parse(iso.length === 10 ? `${iso}T00:00:00Z` : `${iso.slice(0, 16)}:00Z`);
+
 export const hourAt = (w: Hourly, i: number): Hour => {
   const iso = isoPlus(w.start, i);
   const rain = w.rain[i] ?? 0;
@@ -56,27 +63,21 @@ export const hourAt = (w: Hourly, i: number): Hour => {
 };
 
 export const isoPlus = (start: string, hours: number): string => {
-  const d = new Date(`${start}:00`);
-  d.setTime(d.getTime() + hours * HOUR_MS);
-  return d.toISOString().slice(0, 16);
+  return new Date(ms(start) + hours * HOUR_MS).toISOString().slice(0, 16);
 };
 
 export const indexOfDay = (w: Hourly, date: string): number => {
-  const a = new Date(`${w.start}:00`).getTime();
-  const b = new Date(`${date}T00:00:00`).getTime();
-  return Math.round((b - a) / HOUR_MS);
+  return Math.round((ms(date) - ms(w.start)) / HOUR_MS);
 };
 
 export const dayOf = (iso: string): string => iso.slice(0, 10);
 
 export const addDays = (date: string, n: number): string => {
-  const d = new Date(`${date}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return new Date(ms(date) + n * 86_400_000).toISOString().slice(0, 10);
 };
 
 export const daysBetween = (a: string, b: string): number =>
-  Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86_400_000);
+  Math.round((ms(b) - ms(a)) / 86_400_000);
 
 export type DaySummary = {
   readonly date: string;
@@ -129,11 +130,11 @@ export const sprayWindows = (
   withinHours = 72,
   dryHoursNeeded = 4,
 ): SprayWindow[] => {
-  const start = Math.max(0, Math.round((new Date(`${fromIso}:00`).getTime() - new Date(`${w.start}:00`).getTime()) / HOUR_MS));
+  const start = Math.max(0, Math.round((ms(fromIso) - ms(w.start)) / HOUR_MS));
   const out: SprayWindow[] = [];
   for (let i = start; i < Math.min(start + withinHours, w.hours); i++) {
     const h = hourAt(w, i);
-    const hour = new Date(`${h.iso}:00`).getHours();
+    const hour = Number(h.iso.slice(11, 13));
     // Spraying in the midday heat evaporates the drops before they spread; wind above 15 kph drifts.
     const usable = (hour >= 6 && hour <= 10) || (hour >= 15 && hour <= 18);
     if (!usable || h.rain > 0.1 || h.wind > 15) continue;
@@ -144,7 +145,7 @@ export const sprayWindows = (
     }
     if (dry < dryHoursNeeded) continue;
     const last = out.at(-1);
-    if (last && new Date(`${h.iso}:00`).getTime() - new Date(`${last.to}:00`).getTime() <= HOUR_MS) {
+    if (last && ms(h.iso) - ms(last.to) <= HOUR_MS) {
       out[out.length - 1] = { ...last, to: h.iso, dryHours: Math.max(last.dryHours, dry), windKph: Math.max(last.windKph, h.wind) };
     } else {
       out.push({ from: h.iso, to: h.iso, dryHours: dry, windKph: h.wind, quality: dry >= dryHoursNeeded + 2 ? 'good' : 'fair' });
@@ -162,7 +163,7 @@ export const washedOff = (
   sprayIso: string,
   needHours = 4,
 ): { washed: boolean; mm: number; afterHours: number } => {
-  const at = Math.round((new Date(`${sprayIso}:00`).getTime() - new Date(`${w.start}:00`).getTime()) / HOUR_MS);
+  const at = Math.round((ms(sprayIso) - ms(w.start)) / HOUR_MS);
   let mm = 0;
   for (let i = at; i < Math.min(at + needHours, w.hours); i++) {
     mm += w.rain[i] ?? 0;

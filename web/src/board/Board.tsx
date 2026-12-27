@@ -45,7 +45,7 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
   }, [d.season, d.spread]);
 
   if (!d.geo || !d.season || !d.weather) {
-    return <div className="board" style={{ display: 'grid', placeItems: 'center', color: '#6b7a9e' }}>Loading Niphad…</div>;
+    return <div className="board" style={{ display: 'grid', placeItems: 'center', color: 'var(--text-3)' }}>Loading Niphad…</div>;
   }
 
   const s = d.season;
@@ -98,11 +98,11 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
               are released where leaves are wet and land where the next cell is receptive.
             </p>
             <input type="range" min={0} max={71} value={hour} onChange={(e) => setHour(+e.target.value)} />
-            <div className="row between num" style={{ fontSize: 11.5, color: '#8e9cbd' }}>
+            <div className="row between num" style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
               <span>+{hour} h</span>
               <span>{d.spread?.timeline[hour]?.windKph.toFixed(0)} kph from {d.spread?.timeline[hour]?.dirDeg.toFixed(0)}°</span>
             </div>
-            <label className="row" style={{ gap: 8, marginTop: 10, fontSize: 12.5, color: '#aab6d4' }}>
+            <label className="row" style={{ gap: 8, marginTop: 10, fontSize: 12.5, color: 'var(--text-2)' }}>
               <input type="checkbox" checked={wind} onChange={(e) => setWind(e.target.checked)} /> show the wind field
             </label>
           </div>
@@ -134,10 +134,10 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
             onCell={setCell} selected={cell?.id} heroAt={hero?.plot.at}
           />
           <div className="legend">
-            {layer === 'radar' && <><i style={{ background: '#1b2440' }} />clear<i style={{ background: '#3d6a4e' }} />watch<i style={{ background: '#b8831f' }} />warning<i style={{ background: '#c7372f' }} />outbreak<span style={{ marginLeft: 8, color: '#8e9cbd' }}>hatched = forecast exposure</span></>}
-            {layer === 'wave' && <><i style={{ background: 'rgba(255,194,77,.18)' }} />few<i style={{ background: 'rgba(255,194,77,.63)' }} />many crates due</>}
-            {layer === 'water' && <><i style={{ background: 'rgba(69,227,155,.16)' }} />little<i style={{ background: 'rgba(69,227,155,.58)' }} />much water kept</>}
-            {layer === 'runs' && <span style={{ color: '#8e9cbd' }}>vehicles and custody in the panel at right</span>}
+            {layer === 'radar' && <><i style={{ background: '#e9e7de' }} />clear<i style={{ background: '#a9d8b4' }} />watch<i style={{ background: '#f6bd4a' }} />warning<i style={{ background: '#e2483d' }} />outbreak<span style={{ marginLeft: 8, color: 'var(--text-3)' }}>hatched = forecast exposure</span></>}
+            {layer === 'wave' && <><i style={{ background: 'rgba(214,122,20,.22)' }} />few<i style={{ background: 'rgba(214,122,20,.75)' }} />many crates due</>}
+            {layer === 'water' && <><i style={{ background: 'rgba(29,122,76,.18)' }} />little<i style={{ background: 'rgba(29,122,76,.68)' }} />much water kept</>}
+            {layer === 'runs' && <span style={{ color: 'var(--text-3)' }}>vehicles and custody in the panel at right</span>}
           </div>
           <div className="scalebar"><span /> 2 km</div>
         </section>
@@ -146,7 +146,7 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
           {cell ? (
             <div className="panel">
               <div className="row between"><h4 style={{ margin: 0 }}>{cell.village}</h4><button className="x" onClick={() => setCell(null)}>✕</button></div>
-              <div className="num" style={{ fontSize: 11, color: '#6b7a9e', marginBottom: 9 }}>cell {cell.id}</div>
+              <div className="num" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 9 }}>cell {cell.id}</div>
               <div className="kv"><span className="k">Plots in this cell</span><span className="v">{cell.plots}</span></div>
               <div className="kv"><span className="k">Reporting</span><span className="v">{cell.reports}</span></div>
               <div className="kv"><span className="k">Level</span><span className="v" style={{ textTransform: 'capitalize' }}>{cell.level}</span></div>
@@ -199,22 +199,22 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
               {s.runs.slice(0, 6).map((r) => {
                 const booked = s.bookings.filter((b) => b.runId === r.id && b.status !== 'cancelled').reduce((a, b) => a + b.kg, 0);
                 return (
-                  <div key={r.id} style={{ borderTop: '1px solid #192340', padding: '8px 0' }}>
-                    <div className="row between"><strong style={{ fontSize: 12.5 }}>{r.vehicle}</strong><span className="num" style={{ fontSize: 11, color: '#8e9cbd' }}>{booked}/{r.capacityKg} kg</span></div>
-                    <div style={{ height: 5, borderRadius: 99, background: '#141c33', marginTop: 5, overflow: 'hidden' }}>
+                  <div key={r.id} style={{ borderTop: '1px solid var(--border)', padding: '8px 0' }}>
+                    <div className="row between"><strong style={{ fontSize: 12.5 }}>{r.vehicle}</strong><span className="num" style={{ fontSize: 11, color: 'var(--text-3)' }}>{booked}/{r.capacityKg} kg</span></div>
+                    <div style={{ height: 5, borderRadius: 99, background: 'var(--track)', marginTop: 5, overflow: 'hidden' }}>
                       <i style={{ display: 'block', height: '100%', width: `${(booked / r.capacityKg) * 100}%`, background: booked >= r.capacityKg ? 'var(--glow-alarm)' : 'var(--glow-leaf)' }} />
                     </div>
                     <div className="note" style={{ marginTop: 4 }}>{r.route.join(' → ')} · departs {r.departs}</div>
                   </div>
                 );
               })}
-              {s.lots.slice(0, 2).map((l) => {
+              {s.lots.filter((l) => l.handovers.length > 0).slice(0, 2).map((l) => {
                 const c = custody(l);
                 return (
-                  <div key={l.id} style={{ borderTop: '1px solid #192340', paddingTop: 8, marginTop: 8 }}>
+                  <div key={l.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 8 }}>
                     <div className="note" style={{ marginBottom: 4 }}>Lot {l.id.slice(-6)} · chain of custody</div>
                     {c.legs.map((leg) => (
-                      <div className="kv" key={leg.at}><span className="k">{leg.from} → {leg.to}</span><span className="v" style={{ color: leg.lossKg > 0 ? 'var(--glow-alarm)' : 'var(--glow-leaf)' }}>{leg.lossKg > 0 ? `−${leg.lossKg} kg` : 'intact'}</span></div>
+                      <div className="kv" key={`${leg.from}-${leg.to}`}><span className="k">{leg.from} → {leg.to}</span><span className="v" style={{ color: leg.lostKg > 0 ? 'var(--glow-alarm)' : 'var(--glow-leaf)' }}>{leg.lostKg > 0 ? `−${leg.lostKg} kg` : 'intact'}</span></div>
                     ))}
                     {c.answerableFor && <p className="note" style={{ color: 'var(--glow-sun)' }}>Loss on {c.answerableFor}'s leg.</p>}
                   </div>
@@ -245,7 +245,7 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
       {d.ripple.length > 0 && (
         <div className="ripple" onClick={d.clearRipple} role="presentation">
           <div className="row between" style={{ marginBottom: 6 }}>
-            <strong style={{ fontSize: 12, letterSpacing: '.09em', textTransform: 'uppercase', color: '#8e9cbd' }}>What that changed</strong>
+            <strong style={{ fontSize: 12, letterSpacing: '.09em', textTransform: 'uppercase', color: 'var(--text-3)' }}>What that changed</strong>
             <span className="x">✕</span>
           </div>
           {d.ripple.slice(0, 5).map((r, i) => <div key={i} className="ripple-line">{r}</div>)}
@@ -258,8 +258,8 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
 function Stat({ label, value, tone }: { label: string; value: string | number; tone?: 'alarm' | 'sun' }) {
   return (
     <div style={{ textAlign: 'right' }}>
-      <div className="num" style={{ fontSize: 19, fontWeight: 700, color: tone === 'alarm' ? 'var(--glow-alarm)' : tone === 'sun' ? 'var(--glow-sun)' : '#e9eefb' }}>{value}</div>
-      <div style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: '#6b7a9e' }}>{label}</div>
+      <div className="num" style={{ fontSize: 19, fontWeight: 700, color: tone === 'alarm' ? 'var(--glow-alarm)' : tone === 'sun' ? 'var(--glow-sun)' : 'var(--text)' }}>{value}</div>
+      <div style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--text-3)' }}>{label}</div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Niphad taluka, drawn as light on dark.
+ * Niphad taluka, drawn as a daylight survey map.
  *
  * Everything structural here is real: the taluka boundary, the 26 villages, the highways and the
  * Lasalgaon rail line, the Godavari, and the Madhyameshwar canals that most of these orchards draw
@@ -18,10 +18,10 @@ import type { SpreadRun } from '../../../shared/spread.ts';
 export type Layer = 'radar' | 'wave' | 'water' | 'runs';
 
 const LEVEL: Record<Cell['level'], string> = {
-  clear: '#1b2440',
-  watch: '#3d6a4e',
-  warning: '#b8831f',
-  outbreak: '#c7372f',
+  clear: '#e9e7de',
+  watch: '#a9d8b4',
+  warning: '#f6bd4a',
+  outbreak: '#e2483d',
 };
 
 type Props = {
@@ -64,18 +64,17 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
       <svg ref={ref} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} style={{ width: '100%', height: '100%', display: 'block' }} role="img" aria-label="Niphad taluka">
         <defs>
           <radialGradient id="glow" cx="50%" cy="50%">
-            <stop offset="0%" stopColor="#1d2a4d" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#0a0d18" stopOpacity="0" />
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="100%" stopColor="#f3f1e8" />
           </radialGradient>
-          <filter id="soft"><feGaussianBlur stdDeviation="0.22" /></filter>
           <pattern id="hatch" width="0.7" height="0.7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
-            <line x1="0" y1="0" x2="0" y2="0.7" stroke="#c7372f" strokeWidth="0.16" opacity="0.75" />
+            <line x1="0" y1="0" x2="0" y2="0.7" stroke="#a8261e" strokeWidth="0.11" opacity="0.7" />
           </pattern>
           <clipPath id="taluka"><path d={d(geo.boundary)} /></clipPath>
         </defs>
 
         <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="url(#glow)" />
-        <path d={d(geo.boundary)} fill="#0e1424" stroke="none" />
+        <path d={d(geo.boundary)} fill="#fdfcf7" stroke="none" />
 
         <g clipPath="url(#taluka)">
           {/* cells */}
@@ -86,13 +85,13 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
             const vWater = waterByVillage.get(c.village) ?? 0;
             const fill =
               layer === 'radar' ? LEVEL[c.level]
-              : layer === 'wave' ? `rgba(255,194,77,${0.08 + 0.55 * (vWave / maxWave)})`
-              : layer === 'water' ? `rgba(69,227,155,${0.08 + 0.5 * (vWater / maxWater)})`
-              : '#16203a';
+              : layer === 'wave' ? `rgba(214,122,20,${0.10 + 0.65 * (vWave / maxWave)})`
+              : layer === 'water' ? `rgba(29,122,76,${0.08 + 0.62 * (vWater / maxWater)})`
+              : '#eeebe0';
             return (
               <g key={c.id}>
                 <path
-                  d={d(pts)} fill={fill} stroke={selected === c.id ? '#e8761a' : '#0a0d18'} strokeWidth={selected === c.id ? 0.18 : 0.06}
+                  d={d(pts)} fill={fill} stroke={selected === c.id ? '#1d2235' : '#ffffff'} strokeWidth={selected === c.id ? 0.18 : 0.12}
                   style={{ cursor: onCell ? 'pointer' : 'default' }}
                   onClick={() => onCell?.(c)}
                   onPointerEnter={(e) => {
@@ -117,12 +116,12 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
           })}
 
           {/* water */}
-          {geo.canals.map((l, i) => <path key={`c${i}`} d={d(l)} fill="none" stroke="#2f7fd4" strokeWidth={0.1} opacity={0.75} />)}
-          {geo.rivers.map((l, i) => <path key={`r${i}`} d={d(l)} fill="none" stroke="#5fc7ff" strokeWidth={0.16} opacity={0.9} />)}
+          {geo.canals.map((l, i) => <path key={`c${i}`} d={d(l)} fill="none" stroke="#6cb2e6" strokeWidth={0.1} opacity={0.95} />)}
+          {geo.rivers.map((l, i) => <path key={`r${i}`} d={d(l)} fill="none" stroke="#2b80c5" strokeWidth={0.18} opacity={0.95} />)}
           {/* roads and rail */}
-          {geo.roads.map((l, i) => <path key={`s${i}`} d={d(l)} fill="none" stroke="#3b4a72" strokeWidth={0.07} opacity={0.5} />)}
-          {geo.highways.map((l, i) => <path key={`h${i}`} d={d(l)} fill="none" stroke="#6d7ba1" strokeWidth={0.11} opacity={0.8} />)}
-          {geo.rail.map((l, i) => <path key={`t${i}`} d={d(l)} fill="none" stroke="#8d7ab1" strokeWidth={0.09} strokeDasharray="0.5 0.3" opacity={0.85} />)}
+          {geo.roads.map((l, i) => <path key={`s${i}`} d={d(l)} fill="none" stroke="#c9c1ac" strokeWidth={0.07} opacity={0.8} />)}
+          {geo.highways.map((l, i) => <path key={`h${i}`} d={d(l)} fill="none" stroke="#9e9378" strokeWidth={0.11} opacity={0.85} />)}
+          {geo.rail.map((l, i) => <path key={`t${i}`} d={d(l)} fill="none" stroke="#8a73b5" strokeWidth={0.09} strokeDasharray="0.5 0.3" opacity={0.85} />)}
 
           {/* the wind, as streamers running the way it blows */}
           {showWind && wind && (() => {
@@ -139,8 +138,8 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
                   return (
                     <line
                       key={i} x1={gx} y1={gy} x2={gx + ux * len} y2={gy - uy * len}
-                      stroke="#7fd4ff" strokeWidth={0.07} strokeLinecap="round"
-                      strokeDasharray={`${(len * 0.42).toFixed(2)} ${(len * 0.58).toFixed(2)}`} opacity={0.62}
+                      stroke="#3d6f9f" strokeWidth={0.06} strokeLinecap="round"
+                      strokeDasharray={`${(len * 0.42).toFixed(2)} ${(len * 0.58).toFixed(2)}`} opacity={0.42}
                     >
                       <animate attributeName="stroke-dashoffset" from={len} to={0} dur={`${dur}s`} repeatCount="indefinite" />
                     </line>
@@ -151,13 +150,13 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
           })()}
         </g>
 
-        <path d={d(geo.boundary)} fill="none" stroke="#5a6b96" strokeWidth={0.13} />
+        <path d={d(geo.boundary)} fill="none" stroke="#7d745d" strokeWidth={0.15} />
 
         {/* villages */}
         {geo.villages.map((v) => (
           <g key={v.name} pointerEvents="none">
-            <circle cx={v.at[0]} cy={Y(v.at[1])} r={v.town ? 0.26 : 0.16} fill={v.town ? '#ffc24d' : '#aab6d4'} opacity={0.95} filter="url(#soft)" />
-            <text x={v.at[0] + 0.32} y={Y(v.at[1]) + 0.14} fontSize={v.town ? 0.52 : 0.4} fill={v.town ? '#ffe2a8' : '#8f9dbe'} fontFamily="var(--sans)" fontWeight={v.town ? 700 : 500}>{v.name}</text>
+            <circle cx={v.at[0]} cy={Y(v.at[1])} r={v.town ? 0.24 : 0.15} fill={v.town ? '#e8761a' : '#4a5169'} stroke="#fff" strokeWidth={0.07} />
+            <text x={v.at[0] + 0.32} y={Y(v.at[1]) + 0.15} fontSize={v.town ? 0.58 : 0.45} fill={v.town ? '#1d2235' : '#3a4158'} stroke="#fff" strokeWidth={0.14} strokeLinejoin="round" paintOrder="stroke" fontFamily="var(--sans)" fontWeight={v.town ? 700 : 600}>{v.name}</text>
           </g>
         ))}
 
@@ -174,10 +173,10 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
 
       {tip && (
         <div style={{
-          position: 'absolute', left: tip.x + 14, top: tip.y + 10, background: 'rgba(7,10,18,.95)', border: '1px solid #2a3350',
-          borderRadius: 9, padding: '8px 11px', fontSize: 11.5, color: '#cfd8ee', pointerEvents: 'none', maxWidth: 240, lineHeight: 1.45, zIndex: 30,
+          position: 'absolute', left: tip.x + 14, top: tip.y + 10, background: '#fff', border: '1px solid var(--border-2)', boxShadow: '0 12px 30px rgba(64,48,20,.16)',
+          borderRadius: 9, padding: '8px 11px', fontSize: 11.5, color: 'var(--text-2)', pointerEvents: 'none', maxWidth: 240, lineHeight: 1.45, zIndex: 30,
         }}>
-          {tip.lines.map((l, i) => <div key={i} style={{ fontWeight: i === 0 ? 700 : 400, color: i === 0 ? '#fff' : undefined }}>{l}</div>)}
+          {tip.lines.map((l, i) => <div key={i} style={{ fontWeight: i === 0 ? 700 : 400, color: i === 0 ? 'var(--text)' : undefined }}>{l}</div>)}
         </div>
       )}
     </div>
