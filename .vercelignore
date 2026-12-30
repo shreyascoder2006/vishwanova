@@ -1,0 +1,15 @@
+# Only the web app is uploaded: no build workshop, no films, no secrets.
+# Paths are anchored to the repository root, so web/public/data is kept.
+/node_modules
+/dist
+/docs
+/ml
+/tools
+/tests
+/data
+/.github
+/.claude
+/.vercel
+.env*.local
+__pycache__
+*.pyc

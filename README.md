@@ -18,21 +18,40 @@ npm run dev          # http://localhost:5180
 ```
 
 No server, no database, no API key. The leaf model, the sale-slip reader and the whole season
-engine run in the page.
+engine run in the page. Or open a hosted copy — the same build, on two hosts:
 
-Every screen has an address, so you can go straight to one:
+| | |
+|---|---|
+| **[dhaga-flame.vercel.app](https://dhaga-flame.vercel.app/)** | Vercel. Connected to this repository, so every push to `main` redeploys it. |
+| **[shreyascoder2006.github.io/vishwanova](https://shreyascoder2006.github.io/vishwanova/)** | GitHub Pages, from the `gh-pages` branch. Also carries the demo film, the report and the deck. |
+
+`vercel.json` holds the whole deployment: build with `npm run build` into `dist/`, one rewrite so
+every address lands on the app, and long cache lives for the hashed assets and the 11.9 MB leaf
+model. `.vercelignore` keeps the film, the Python tools and the build workshop out of the upload,
+so what ships is the app and nothing else.
+
+Eighteen screens — thirteen officer pages and five phone tabs — each with its own address:
 
 | Address | Shows |
 |---|---|
+| `#/overview` | the officer's dashboard: what needs attention today |
+| `#/board/radar` | taluka pest radar and the 72-hour plume |
+| `#/board/wave` | harvest wave by village and week |
+| `#/board/water` | water kept in the ground |
+| `#/board/runs` | vehicles, capacity and chain of custody |
+| `#/weather` | spray windows, wet-leaf hours, disease pressure |
+| `#/market` | mandi rates and the agreed yard charges |
+| `#/lots` | every picked lot, its residue status and custody |
+| `#/questions` | what the app could not answer, by village |
+| `#/warnings` | villages downwind, and the warning log |
+| `#/library` | the CIB&RC dose table and the nutrient cards |
+| `#/schemes` | the five schemes and their official links |
+| `#/data` | what is real, what is invented, the event record |
 | `#/phone/today` | the farmer's Today card |
 | `#/phone/scan` | on-device leaf detection |
 | `#/phone/ask` | Marathi question answering |
 | `#/phone/grow` | practices, schemes, water commons |
 | `#/phone/market` | rates, transport, sale-slip check |
-| `#/board/radar` | taluka pest radar and the 72-hour plume |
-| `#/board/wave` | harvest wave by village and week |
-| `#/board/water` | water kept in the ground |
-| `#/board/runs` | vehicles, capacity and chain of custody |
 | `#/split` | both surfaces at once |
 
 ---
@@ -42,12 +61,13 @@ Every screen has an address, so you can go straight to one:
 **Nothing derived is ever stored.**
 
 The phone and the taluka board each hold the same three inputs — the map, the weather and the event
-log — and rebuild the entire season from them whenever any one of the three changes. There is no
+record — and rebuild the entire season from them whenever any one of the three changes. There is no
 table of "current disease level", no cached cell colour, no stored advisory.
 
-That is why a leaf photographed offline in an orchard becomes a changed cell on the taluka board the
-moment it syncs, with no code anywhere that updates a cell. It is also why dragging the season
-thread to any past day recomputes every screen to what was known then.
+That is why a photographed leaf becomes a changed cell on the taluka board with no code anywhere
+that updates a cell, and why the waiting period on a spray reaches the picking date and blocks a lot
+from sale three weeks later. It is also why dragging the season thread back to any past day
+recomputes every screen to what was known then.
 
 ---
 
@@ -58,7 +78,7 @@ shared/      the engine — pure functions over (map, weather, events)
   rules.ts       pesticide doses, copied from the CIB&RC registered label lists
   season.ts      stage, soil water, disease, cells, harvest wave, water commons
   advisory.ts    what to tell the farmer today, and why
-  spread.ts      Gaussian plume on the 2 km grid, driven by live wind and rain
+  spread.ts      Gaussian plume on the 2 km grid, driven by the recorded wind and rain
   transport.ts   capacity reservation, fare split, status, chain of custody
   patti.ts       sale-slip arithmetic against an agreed rate card
   ask.ts         Marathi/English query routing, answering, escalation
@@ -68,8 +88,10 @@ shared/      the engine — pure functions over (map, weather, events)
   weather.ts     hourly series, leaf wetness, dry spray windows, wash-off
 
 web/         the two surfaces (React 19 + Vite)
-  src/phone/     the farmer's phone — bone-white paper, one accent, 17 px floor
-  src/board/     the taluka board — near-black, dense, for a desk
+  src/phone/     the farmer's phone — paper white, one accent, 17 px floor
+  src/shell/     the officer's shell: sidebar, routes, header
+  src/pages/     the thirteen officer pages
+  src/board/     the taluka map board — radar, wave, water, transport
   src/ui/        the season thread, the taluka map
   src/lib/       on-device model, OCR, voice, outbox, store
 
@@ -83,26 +105,35 @@ docs/        deck, report, demo video, screenshots
 
 ## The leaf model, honestly
 
-| Split | n | Top-1 | Top-2 | ECE after calibration |
+| Test set | Leaves | Top-1 | Top-2 | ECE after calibration |
 |---|---|---|---|---|
-| PlantVillage lab test | 888 | **96.3%** | 99.3% | 0.025 |
-| PlantDoc field, fully held out | 107 | **26.2%** | 34.1% | 0.662 |
+| PlantVillage lab, held out | 888 | **96.3%** | 99.3% | 0.025 |
+| PlantDoc field, never trained on | 2,337 | **22.0%** | 41.6% | 0.534 |
 
-The second row is the one that matters. A model trained on single leaves against a plain background
-collapses on a photograph taken in a real field. Published PlantVillage → PlantDoc transfer is
-15–30% (Singh et al., 2020; Barbedo, 2018), and ours sits inside that band.
+The second row is the one that matters, and it is low for a reason we found late. 22.0% is measured
+on 2,337 leaves from 617 photographs, none of which any training crop came from (95% range
+18.8–25.1%, resampling whole photographs). Published PlantVillage → PlantDoc transfer is 20–31%
+(Singh et al., 2020).
 
-An earlier evaluation of ours read 85.5% and was wrong: PlantDoc gives several bounding boxes per
+Two earlier numbers of ours were wrong. **85.5%** leaked: PlantDoc gives several bounding boxes per
 photograph, and the split had carved validation out of the same photographs the training crops came
-from. Re-splitting so validation and test come from a file the model never trains on dropped it to
-the number above. We report the lower one because it is the true one.
+from. **About 26%** was meaningless too: the mirror of PlantDoc we trained from holds the same
+photographs as the one we tested on, and **seven of its ten field names are swapped** — so the model
+learnt wrong names for field photographs. The three classes that were named correctly in training
+are the three it can still do (septoria 72%, early blight 40%, leaf mould 32%); the seven swapped
+ones sit near or below one in ten. Correctly named training data is the first thing a pilot fixes.
 
-**So the product is built to be wrong safely.** Below 70% confidence it names nothing, shows what it
-was weighing, and sends the photograph to the extension officer. The accuracy table is printed
-inside the app, under the result.
+The 70% bar works on lab photographs (it answers 94.7% of them and is right on 98.3% of those) and
+does **not** protect anyone on field photographs (63.0% answered, 23.1% right) — the model is about
+as often wrong when it is confident as when it is not. `metrics.json` says so, and so does the app.
+
+**So the product is built to be wrong safely.** Below 70% it names nothing, shows what it was
+weighing, and tells the farmer to ask the extension officer — nothing is uploaded, ever. Both scores
+are printed inside the app, under the result.
 
 MobileNetV3-Large with a single linear head, so the class activation map falls out of the same
-forward pass. ONNX opset 17, 11.9 MB, parity with PyTorch to 1.4 × 10⁻⁶, 80–180 ms in the browser.
+forward pass. ONNX opset 17, 11.9 MB, parity with PyTorch to 1.4 × 10⁻⁶, about a third of a second
+in the browser. Scored by [`ml/score_field.py`](ml/score_field.py), which trains nothing.
 
 ---
 
@@ -133,14 +164,15 @@ setting.
 | | |
 |---|---|
 | **Real** | Taluka boundary, 26 villages, highways, rail, the Godavari and the Madhyameshwar canals — OpenStreetMap, ODbL |
-| **Real** | 4,968 recorded hourly rows of weather for 20.12 N, 74.05 E, 1 June – 24 December 2026 — Open-Meteo ERA5, CC BY 4.0, plus the live forecast |
+| **Real** | 4,968 recorded hourly rows of weather for 20.14 N, 74.04 E, 1 June – 24 December 2026 — Open-Meteo ERA5, CC BY 4.0. Recorded, not a live forecast; the screen says so |
 | **Real** | Pesticide doses and waiting periods — CIB&RC, 30.09.2026 |
 | **Real** | The leaf model and its measured accuracy |
 | **Synthetic** | 214 farmers, their plots and their season's events, from a fixed seed against the real weather. Every `Person` carries `synthetic: true` |
 | **Simulated** | Market rates (Agmarknet needs a data.gov.in key), transport runs and fares, APMC rate cards |
 
-Every panel in the app is tagged — live, recorded, simulated, or on-device — so the screen always
-says which it is showing.
+Every panel in the app is tagged — recorded, simulated or on this phone — so the screen always says
+which it is showing, and `#/data` lists the lot. There is no server: both surfaces run in one
+browser, so the prototype shows one record shared between two screens, not two devices syncing.
 
 ---
 
@@ -148,9 +180,10 @@ says which it is showing.
 
 | | |
 |---|---|
-| Presentation | [`docs/Dhaga_VishwaNova_TeamOutliers.pptx`](docs/) — 12 slides, on Team Outliers' own template |
-| Project report | [`docs/Dhaga_Project_Report_TeamOutliers.pdf`](docs/) — 26 pages |
-| Demo video | [`docs/Dhaga_Demo_TeamOutliers.mp4`](docs/) — 4:50, narrated, recorded against the running app |
+| Live prototype | [dhaga-flame.vercel.app](https://dhaga-flame.vercel.app/) · [mirror on GitHub Pages](https://shreyascoder2006.github.io/vishwanova/) |
+| Presentation | [`docs/Dhaga_VishwaNova_TeamOutliers.pptx`](docs/) — 10 slides, built on the organisers' own VishwaNova 2.0 template |
+| Project report | [`docs/Dhaga_Project_Report_TeamOutliers.pdf`](docs/) — 33 pages |
+| Demo video | [`docs/Dhaga_Demo_TeamOutliers.mp4`](docs/) — 4:54, narrated, recorded against the running app |
 | Screenshots | [`docs/shots/`](docs/shots) |
 
 ---
