@@ -29,7 +29,7 @@ export const RATE_CARDS: readonly RateCard[] = [
 
 export type SlipLine = {
   readonly label: string;
-  readonly kind: 'gross' | 'commission' | 'hamali' | 'weighment' | 'cartage' | 'other' | 'net' | 'rate' | 'weight' | 'crates';
+  readonly kind: 'gross' | 'commission' | 'hamali' | 'weighment' | 'cartage' | 'other' | 'deductions' | 'net' | 'rate' | 'weight' | 'crates';
   readonly amount: number;
   readonly raw: string;
   /** How sure the reading of this line is, 0 to 1. */
@@ -73,17 +73,28 @@ export const toNumber = (s: string): number | undefined => {
   return Number.isFinite(v) ? v : undefined;
 };
 
+/** Tried in this order: "net weight" is a weight, "निव्वळ रक्कम" is the net, and "crates" contains "rate". */
 const KINDS: readonly { kind: SlipLine['kind']; words: readonly string[] }[] = [
+  { kind: 'deductions', words: ['deduction', 'वजावट', 'कपात'] },
+  { kind: 'weighment', words: ['weighment', 'tolai', 'weighing', 'तोलाई', 'वजन काटा'] },
+  { kind: 'weight', words: ['weight', 'wt', 'वजन'] },
+  { kind: 'net', words: ['net payable', 'net', 'payable', 'निव्वळ', 'देय'] },
   { kind: 'gross', words: ['gross', 'total amount', 'एकूण रक्कम', 'एकुण', 'रक्कम'] },
   { kind: 'commission', words: ['commission', 'adat', 'आडत', 'कमिशन'] },
   { kind: 'hamali', words: ['hamali', 'hamal', 'हमाली', 'हमाल'] },
-  { kind: 'weighment', words: ['weighment', 'tolai', 'weighing', 'तोलाई', 'वजन काटा'] },
   { kind: 'cartage', words: ['cartage', 'motor', 'freight', 'vahatuk', 'मोटार भाडे', 'वाहतूक'] },
-  { kind: 'net', words: ['net payable', 'net', 'payable', 'निव्वळ', 'देय'] },
-  { kind: 'rate', words: ['rate', 'bhav', 'दर', 'भाव'] },
-  { kind: 'weight', words: ['weight', 'wt', 'kg', 'वजन'] },
   { kind: 'crates', words: ['crates', 'crate', 'boxes', 'क्रेट', 'पेटी', 'नग'] },
+  { kind: 'rate', words: ['rate', 'bhav', 'दर', 'भाव'] },
 ];
+
+const CHARGES: readonly SlipLine['kind'][] = ['commission', 'hamali', 'weighment', 'cartage', 'other'];
+
+/** Lines that say whose slip it is. They carry numbers, but no money. */
+const NOT_MONEY = /^(?:date|(?:slip|bill|receipt|lot|vehicle|mobile|phone)\b|farmer|village|commodity|grade|दिनांक|तारीख|पावती|शेतकरी|गाव|मोबाईल|वाहन)/iu;
+
+/** What may follow the figure: "180 kg", "1450 per quintal", "99/-". */
+const UNIT = String.raw`(?:\s*(?:kgs?|kilos?|किलो|per|प्रति|qtls?|quintals?|क्विंटल|\/\s*(?:qtl|q|kg|-)|rs\.?|रु\.?|only))*`;
+const LINE = new RegExp(`^(.{2,40}?)[\\s:.\\u2026-]*${NUM.source}${UNIT}\\s*$`, 'iu');
 
 const classify = (label: string): SlipLine['kind'] => {
   const l = label.toLowerCase();
@@ -97,33 +108,67 @@ export function parseSlip(text: string, wordConfidence: Readonly<Record<string, 
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (line.length < 3) continue;
-    const m = line.match(new RegExp(`^(.{2,40}?)[\\s:.\\u2026-]*${NUM.source}\\s*$`));
+    const m = line.match(LINE);
     if (!m) continue;
     const amount = toNumber(m[2]);
     if (amount === undefined) continue;
-    const label = m[1].replace(/[^\p{L}\p{N}\s/().-]/gu, '').trim();
-    if (!label) continue;
+    const label = m[1].replace(/[^\p{L}\p{M}\p{N}\s/().%-]/gu, '').trim();
+    if (!label || NOT_MONEY.test(label)) continue;
+    const kind = classify(label);
     lines.push({
       label,
-      kind: classify(label),
-      amount,
+      kind,
+      amount: kind === 'rate' && /(?:per|\/|प्रति)\s*(?:kg|किलो)/iu.test(line) ? amount * 100 : amount,
       raw: line,
       confidence: wordConfidence[label.toLowerCase()] ?? 0.8,
     });
   }
+  // "Hamali 9 crate : 99" is also where the slip says how many crates there were.
+  const counted = lines.some((l) => l.kind === 'crates') ? undefined : lines.map((l) => l.label.match(/([\d०-९]+)\s*(?:crates?|boxes|क्रेट|पेटी)/iu)?.[1]).find(Boolean);
+  if (counted) lines.push({ label: 'crates', kind: 'crates', amount: toNumber(counted) ?? 0, raw: `crates: ${counted}`, confidence: 0.8 });
   return lines;
 }
 
 const first = (lines: readonly SlipLine[], kind: SlipLine['kind']): SlipLine | undefined =>
   lines.find((l) => l.kind === kind);
 
+const sum = (ns: readonly number[]): number => ns.reduce((a, b) => a + b, 0);
+const agree = (a: number, b: number): boolean => Math.abs(a - b) <= 2;
+
 /**
- * Check the slip. Three passes: does the gross match weight × rate, do the deductions sum to the
- * net, and is each charge within what was agreed for that yard.
+ * The colon printed before a figure is sometimes read as a 1, so ": 180 kg" comes out as "1180 kg".
+ * Both readings are kept until the slip's own sums leave only one: weight × rate is the gross, the
+ * charges add up to the deductions, and the gross less those is the net. A figure that stays in
+ * doubt is reported as unread, not guessed.
  */
-export function checkSlip(lines: readonly SlipLine[], card?: RateCard): SlipCheck {
+function settle(lines: readonly SlipLine[]): { lines: SlipLine[]; doubtful: string[] } {
+  const colons = lines.some((l) => l.raw.includes(':'));
+  const readings = (l: SlipLine): number[] => {
+    const s = String(l.amount);
+    return colons && !l.raw.includes(':') && /^1\d{2}/.test(s) ? [l.amount, Number(s.slice(1))] : [l.amount];
+  };
+  const sure = new Map<SlipLine, number>();
+  const prove = (ls: readonly SlipLine[], holds: (v: readonly number[]) => boolean): void => {
+    const ways = ls.reduce<number[][]>((all, l) => all.flatMap((a) => (sure.has(l) ? [sure.get(l)!] : readings(l)).map((x) => [...a, x])), [[]]).filter(holds);
+    if (ways.length === 1) ls.forEach((l, i) => sure.set(l, ways[0][i]));
+  };
+  const [weight, rate, gross, net, total] = (['weight', 'rate', 'gross', 'net', 'deductions'] as const).map((k) => first(lines, k));
+  const charges = lines.filter((l) => CHARGES.includes(l.kind));
+  if (weight && rate && gross) prove([weight, rate, gross], ([w, r, g]) => agree((w * r) / 100, g));
+  if (total) prove([total, ...charges], ([t, ...c]) => agree(sum(c), t));
+  if (gross && net) prove([gross, net, ...(total ? [total] : charges)], ([g, n, ...c]) => agree(g - sum(c), n));
+  const doubt = (l: SlipLine): boolean => !sure.has(l) && readings(l).length > 1;
+  return { lines: lines.filter((l) => !doubt(l)).map((l) => ({ ...l, amount: sure.get(l) ?? l.amount })), doubtful: lines.filter(doubt).map((l) => l.label.toLowerCase()) };
+}
+
+/**
+ * Check the slip. Three passes: does the gross match weight × rate, do the charges add up to the
+ * deductions and the net, and is each charge within what was agreed for that yard.
+ */
+export function checkSlip(read: readonly SlipLine[], card?: RateCard): SlipCheck {
+  const { lines, doubtful } = settle(read);
   const findings: Finding[] = [];
-  const unread: string[] = [];
+  const unread: string[] = [...doubtful];
   const get = (k: SlipLine['kind']) => first(lines, k);
   const weight = get('weight');
   const rate = get('rate');
@@ -141,24 +186,33 @@ export function checkSlip(lines: readonly SlipLine[], card?: RateCard): SlipChec
         whyMr: `${weight.amount} किलो, ₹${rate.amount} प्रति क्विंटल दराने ₹${expected} होतात.`,
       });
     }
-  } else if (!gross) unread.push('gross amount');
+  } else if (!gross && !doubtful.length) unread.push('gross amount');
 
-  const deductionKinds: SlipLine['kind'][] = ['commission', 'hamali', 'weighment', 'cartage', 'other'];
-  const deductions = lines.filter((l) => deductionKinds.includes(l.kind) && l.kind !== 'other');
-  const otherCharges = lines.filter((l) => l.kind === 'other' && l.amount > 0 && l.amount < (gross?.amount ?? Infinity) * 0.5);
+  const otherCharges = gross ? lines.filter((l) => l.kind === 'other' && l.amount > 0 && l.amount < gross.amount * 0.5) : [];
+  const charges = [...lines.filter((l) => CHARGES.includes(l.kind) && l.kind !== 'other'), ...otherCharges];
+  const charged = Math.round(sum(charges.map((l) => l.amount)));
+  const total = get('deductions');
+  const netShouldBe = gross && !doubtful.length ? Math.round(gross.amount - charged) : undefined;
+
+  // The charges have to add up to the deductions printed under them.
+  if (total && charges.length && !doubtful.length && !agree(charged, total.amount)) {
+    findings.push({
+      severity: 'wrong', line: total.label, says: total.amount, shouldBe: charged,
+      why: `The charges listed add up to ₹${charged}.`,
+      whyMr: `यादीतील खर्चांची बेरीज ₹${charged} होते.`,
+    });
+  }
 
   // The deductions and the net have to agree with the gross.
-  if (gross && net) {
-    const sum = [...deductions, ...otherCharges].reduce((a, b) => a + b.amount, 0);
-    const expected = Math.round(gross.amount - sum);
-    if (Math.abs(expected - net.amount) > 2) {
+  if (gross && net && netShouldBe !== undefined) {
+    if (!agree(netShouldBe, net.amount)) {
       findings.push({
-        severity: 'wrong', line: net.label, says: net.amount, shouldBe: expected,
-        why: `₹${gross.amount} less ₹${Math.round(sum)} of deductions comes to ₹${expected}.`,
-        whyMr: `₹${gross.amount} मधून ₹${Math.round(sum)} वजावट केल्यास ₹${expected} उरतात.`,
+        severity: 'wrong', line: net.label, says: net.amount, shouldBe: netShouldBe,
+        why: `₹${gross.amount} less ₹${charged} of deductions comes to ₹${netShouldBe}.`,
+        whyMr: `₹${gross.amount} मधून ₹${charged} वजावट केल्यास ₹${netShouldBe} उरतात.`,
       });
     }
-  } else if (!net) unread.push('net payable');
+  } else if (!net && !doubtful.length) unread.push('net payable');
 
   // Each charge against the rate card that was agreed for this yard.
   if (card) {
@@ -173,13 +227,13 @@ export function checkSlip(lines: readonly SlipLine[], card?: RateCard): SlipChec
         });
       }
     }
-    const perCrate: [SlipLine['kind'], number, string][] = [
-      ['hamali', card.hamaliPerCrate, 'hamali'],
-      ['weighment', card.weighmentPerCrate, 'weighment'],
-      ['cartage', card.cartagePerCrate, 'cartage'],
+    const perCrate: [SlipLine['kind'], number, string, string][] = [
+      ['hamali', card.hamaliPerCrate, 'Hamali', 'हमाली'],
+      ['weighment', card.weighmentPerCrate, 'Weighment', 'तोलाई'],
+      ['cartage', card.cartagePerCrate, 'Cartage', 'वाहतूक'],
     ];
     if (crates) {
-      for (const [kind, per, name] of perCrate) {
+      for (const [kind, per, name, nameMr] of perCrate) {
         const l = get(kind);
         if (!l) continue;
         const agreed = Math.round(per * crates.amount);
@@ -187,7 +241,7 @@ export function checkSlip(lines: readonly SlipLine[], card?: RateCard): SlipChec
           findings.push({
             severity: 'above-agreed', line: l.label, says: l.amount, shouldBe: agreed,
             why: `${name} was agreed at ₹${per} a crate; ${crates.amount} crates is ₹${agreed}.`,
-            whyMr: `${name} क्रेटमागे ₹${per} ठरले होते; ${crates.amount} क्रेटचे ₹${agreed} होतात.`,
+            whyMr: `${nameMr} क्रेटमागे ₹${per} ठरली होती; ${crates.amount} क्रेटचे ₹${agreed} होतात.`,
           });
         }
       }
@@ -201,9 +255,8 @@ export function checkSlip(lines: readonly SlipLine[], card?: RateCard): SlipChec
     }
   }
 
-  const overchargedBy = findings
-    .filter((f) => f.severity !== 'wrong' || f.line.toLowerCase().includes('net'))
-    .reduce((a, f) => a + Math.max(0, f.says - f.shouldBe), 0);
+  // Over-charges and unexplained charges cost the farmer what is above; a short net costs what is missing.
+  const overchargedBy = sum(findings.map((f) => (f.severity === 'wrong' ? (f.line === net?.label ? Math.max(0, f.shouldBe - f.says) : 0) : Math.max(0, f.says - f.shouldBe))));
 
   return {
     lines,
@@ -211,7 +264,7 @@ export function checkSlip(lines: readonly SlipLine[], card?: RateCard): SlipChec
     findings,
     overchargedBy: Math.round(overchargedBy),
     netOnSlip: net?.amount,
-    netShouldBe: gross && net ? Math.round(gross.amount - lines.filter((l) => deductionKinds.includes(l.kind)).reduce((a, b) => a + b.amount, 0)) : undefined,
+    netShouldBe,
     unread,
   };
 }

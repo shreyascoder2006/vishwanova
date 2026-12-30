@@ -3,9 +3,10 @@
  * wet, and when it is dry long enough to spray.
  *
  * Recorded hours (1 June to 24 December 2026) come from the Open-Meteo ERA5 archive and ship with the
- * app, so the demo runs with no internet. The next seven days come from the live Open-Meteo forecast
- * when there is a signal, and from the last saved forecast when there is not; the screen says which.
- * Both are CC BY 4.0, https://open-meteo.com.
+ * app, so the demo runs with no internet. "The next 72 hours" on the demo day are therefore hours
+ * that have since been recorded, not a forecast. A live seven-day forecast can be joined on the end
+ * (joinForecast in web/src/lib/store.ts) once a relay server fetches one. CC BY 4.0,
+ * https://open-meteo.com.
  */
 
 export type Hourly = {
@@ -120,7 +121,10 @@ export type SprayWindow = {
   readonly from: string;
   readonly to: string;
   readonly dryHours: number;
+  /** The strongest wind anywhere in the window. */
   readonly windKph: number;
+  /** The wind in its first hour, for a sentence that names that hour. */
+  readonly windAtStart: number;
   readonly quality: 'good' | 'fair';
 };
 
@@ -148,7 +152,7 @@ export const sprayWindows = (
     if (last && ms(h.iso) - ms(last.to) <= HOUR_MS) {
       out[out.length - 1] = { ...last, to: h.iso, dryHours: Math.max(last.dryHours, dry), windKph: Math.max(last.windKph, h.wind) };
     } else {
-      out.push({ from: h.iso, to: h.iso, dryHours: dry, windKph: h.wind, quality: dry >= dryHoursNeeded + 2 ? 'good' : 'fair' });
+      out.push({ from: h.iso, to: h.iso, dryHours: dry, windKph: h.wind, windAtStart: h.wind, quality: dry >= dryHoursNeeded + 2 ? 'good' : 'fair' });
     }
   }
   return out.map((s) => ({ ...s, quality: s.dryHours >= dryHoursNeeded + 2 && s.windKph < 12 ? 'good' : 'fair' }));

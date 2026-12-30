@@ -1,7 +1,7 @@
 /**
  * The thread itself: an append-only record of events.
  *
- * Three properties the rest of the product depends on, each with a test in tests/:
+ * Three properties the rest of the product depends on:
  *
  *  1. Two devices that have seen the same set of events agree on the same state, whatever order the
  *     events arrived in and however many times one was delivered. Events are merged by id and
@@ -9,9 +9,9 @@
  *     orchard for an hour never overwrites what the taluka board wrote meanwhile.
  *  2. Nothing is ever edited or deleted. A correction is a new event that supersedes an old one, and
  *     both stay in the record.
- *  3. Each stored event carries the hash of the one before it, so a row that is changed or removed
- *     after the fact can be named. The server refuses updates and deletes as well, but the chain is
- *     what lets anyone else check that it did.
+ *  3. A stored event can carry the hash of the one before it, so a row that is changed or removed
+ *     after the fact can be named. chainHash and verifyChain below do that for a server to come; the
+ *     prototype keeps its record in one browser and does not run the chain yet.
  */
 
 import type { FarmEvent } from './types.ts';

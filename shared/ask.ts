@@ -14,8 +14,8 @@
  *   It must answer from the record, and show its working. Every answer carries the lines of the plot's
  *   own record it was built from, so the farmer — and an officer reading it later — can check it.
  *
- * Anything the router is not confident about goes to the extension officer with the question, the
- * plot's record and what the system thought, so the officer does not start from nothing.
+ * Anything the router is not confident about goes to the extension officer's list, with the village
+ * and what the system thought it was about, so the officer does not start from nothing.
  */
 
 import type { Lang, PlotState, Question, Season } from './types.ts';

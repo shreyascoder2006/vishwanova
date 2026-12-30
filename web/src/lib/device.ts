@@ -1,11 +1,15 @@
 /**
- * The three things that run on the phone itself, with no network: the leaf model, the sale-slip
- * reader and the voice. All three matter most exactly where the signal is worst, which is why none
- * of them is allowed to call a server.
+ * The leaf model, the sale-slip reader and the voice.
+ *
+ * The first two run on the phone itself: no photo ever leaves it. The model is downloaded with the
+ * app, the slip reader fetches its language files the first time it is used, and after that neither
+ * needs a signal. The voice is the browser's own; in Chrome, listening needs a connection, so every
+ * question can also be typed.
  */
 
 import * as ort from 'onnxruntime-web';
 import { CLASS_LABELS } from '../../../shared/rules.ts';
+import { asset } from './api.ts';
 
 ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency || 2);
 ort.env.wasm.simd = true;
@@ -27,7 +31,7 @@ export type ScanResult = {
   readonly label: string;
   readonly labelMr: string;
   readonly p: number;
-  /** Below the threshold chosen on held-out field photos, the app says it is not sure. */
+  /** Below the threshold, chosen on held-out lab photos, the app says it is not sure. */
   readonly answered: boolean;
   readonly alternatives: readonly { cls: string; label: string; p: number }[];
   readonly ms: number;
@@ -46,8 +50,8 @@ export async function loadModel(): Promise<void> {
   if (session) return;
   loading ??= (async () => {
     const [s, m] = await Promise.all([
-      ort.InferenceSession.create('/model/leaf.onnx', { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }),
-      fetch('/model/metrics.json').then((r) => r.json() as Promise<Metrics>),
+      ort.InferenceSession.create(asset('model/leaf.onnx'), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }),
+      fetch(asset('model/metrics.json')).then((r) => r.json() as Promise<Metrics>),
     ]);
     session = s;
     metrics = m;
@@ -58,16 +62,15 @@ export async function loadModel(): Promise<void> {
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
-/** Shortest edge to 256, centre crop 224: exactly what the model was trained on. */
+/** The whole photo, shrunk so its short side is 224, then the middle square: what the model was tested on. */
 function preprocess(source: CanvasImageSource, w: number, h: number): Float32Array {
   const c = document.createElement('canvas');
   c.width = 224;
   c.height = 224;
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  const s = 256 / Math.min(w, h);
-  const sw = w * s;
-  const sh = h * s;
-  g.drawImage(source, (224 - sw) / 2 + (sw - 224) / 2 - (sw - 224) / 2, 0, sw, sh, (224 - sw) / 2, (224 - sh) / 2, sw, sh);
+  const s = 224 / Math.min(w, h);
+  g.imageSmoothingQuality = 'high'; // a phone photo is shrunk about fifteen times
+  g.drawImage(source, (224 - w * s) / 2, (224 - h * s) / 2, w * s, h * s);
   const d = g.getImageData(0, 0, 224, 224).data;
   const out = new Float32Array(3 * 224 * 224);
   for (let i = 0; i < 224 * 224; i++) {

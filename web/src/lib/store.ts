@@ -3,8 +3,9 @@
  *
  * Nothing derived is ever stored. The phone and the board each hold the same three inputs — the map,
  * the weather and the events — and rebuild the whole season from them on every change. That is what
- * makes a scan taken offline on a phone show up as a changed cell on the taluka board the moment it
- * syncs, with no code anywhere that updates a cell.
+ * makes a scan on the phone show up as a changed cell on the taluka board beside it, with no code
+ * anywhere that updates a cell. In the prototype both sides run in one browser; two devices will
+ * share a record once there is a relay server (see api.ts).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ import { spreadForecast, type SpreadRun } from '../../../shared/spread.ts';
 import * as api from './api.ts';
 import { flush, pending, queue, recall, remember } from './outbox.ts';
 
-/** The day the demo opens on: the last day the recorded weather covers. */
+/** The day the demo opens on: fruit set in a wet week, when the most has to be decided. */
 export const TODAY = '2026-09-18';
 
 export type Store = {
@@ -81,7 +82,7 @@ export function useDhaga() {
         if (saved) weather = joinForecast(recorded, saved);
       }
       // The season that has already happened, so no screen opens empty (tools/seed.mjs).
-      let events: FarmEvent[] = await fetch('/data/seed-events.json').then((r) => r.json()).catch(() => []);
+      let events: FarmEvent[] = await api.getSeed().catch(() => []);
       try {
         events = merge(events, (await api.getEvents()).events);
       } catch {
@@ -98,6 +99,9 @@ export function useDhaga() {
     })();
     return () => stop();
   }, [sync]);
+
+  // What had been recorded by the day on screen. Every page reads this, so looking back is honest.
+  const known = useMemo(() => s.events.filter((e) => e.on <= s.day), [s.events, s.day]);
 
   // 2. Rebuild everything whenever an input changes.
   const season = useMemo(
@@ -141,6 +145,7 @@ export function useDhaga() {
 
   return {
     ...s,
+    events: known,
     season,
     spread,
     record,

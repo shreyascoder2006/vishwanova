@@ -1,4 +1,8 @@
-/** Talking to the server, and carrying on when there is no server to talk to. */
+/**
+ * The files that ship with the app, and the relay server, which the prototype does not have yet.
+ * Set VITE_RELAY to a server's address and the phone and the board share one record through it;
+ * leave it unset and the app runs on its own and calls nobody.
+ */
 
 import type { FarmEvent } from '../../../shared/types.ts';
 import type { Hourly } from '../../../shared/weather.ts';
@@ -12,17 +16,24 @@ const json = async <T>(url: string, init?: RequestInit): Promise<T> => {
   return r.json() as Promise<T>;
 };
 
-export const getGeo = (): Promise<Geo> => json<Geo>('/data/niphad.json');
-export const getRecorded = (): Promise<Hourly> => json<Hourly>('/data/season-weather.json');
+/** The address of a file in web/public, wherever the app is hosted. */
+export const asset = (path: string): string => `${import.meta.env.BASE_URL}${path}`;
+
+const RELAY = import.meta.env.VITE_RELAY as string | undefined;
+const relay = <T>(path: string, init?: RequestInit): Promise<T> =>
+  RELAY ? json<T>(`${RELAY}${path}`, init) : Promise.reject(new Error('no relay server is set'));
+
+export const getGeo = (): Promise<Geo> => json<Geo>(asset('data/niphad.json'));
+export const getRecorded = (): Promise<Hourly> => json<Hourly>(asset('data/season-weather.json'));
+export const getSeed = (): Promise<FarmEvent[]> => json<FarmEvent[]>(asset('data/seed-events.json'));
 
 /**
- * The next seven days. Live from Open-Meteo when there is a signal; otherwise the forecast saved on
- * the last online run, which is what makes the venue demo work with the wifi unplugged. Either way
- * the screen says which it is showing.
+ * The next seven days, from the relay or from the last forecast it sent. With neither, the caller
+ * stays on the recorded hours, and the screen says which it is showing.
  */
 export const getForecast = async (): Promise<{ hourly: Hourly; live: boolean; savedAt?: string }> => {
   try {
-    const r = await json<{ hourly: Hourly; live: boolean; savedAt?: string }>('/api/forecast');
+    const r = await relay<{ hourly: Hourly; live: boolean; savedAt?: string }>('/api/forecast');
     return r;
   } catch {
     const saved = localStorage.getItem('dhaga:forecast');
@@ -32,27 +43,28 @@ export const getForecast = async (): Promise<{ hourly: Hourly; live: boolean; sa
 };
 
 export const getEvents = (): Promise<{ events: FarmEvent[]; head: string; count: number }> =>
-  json('/api/events');
+  relay('/api/events');
 
 export const postEvents = (events: readonly FarmEvent[]): Promise<{ accepted: number; duplicates: number; head: string }> =>
-  json('/api/events', { method: 'POST', body: JSON.stringify({ events }) });
+  relay('/api/events', { method: 'POST', body: JSON.stringify({ events }) });
 
-export const verifyLog = (): Promise<{ ok: boolean; count: number; at?: number }> => json('/api/integrity');
+export const verifyLog = (): Promise<{ ok: boolean; count: number; at?: number }> => relay('/api/integrity');
 
 export type ReserveBody = Parameters<typeof reserveSpace>[0];
 export const reserveSpace = (body: Record<string, unknown>): Promise<Record<string, unknown>> =>
-  json('/api/reserve', { method: 'POST', body: JSON.stringify(body) });
+  relay('/api/reserve', { method: 'POST', body: JSON.stringify(body) });
 
 export const sendAdvisories = (body: Record<string, unknown>): Promise<{ sent: number }> =>
-  json('/api/advisories', { method: 'POST', body: JSON.stringify(body) });
+  relay('/api/advisories', { method: 'POST', body: JSON.stringify(body) });
 
 /** The relay. Every screen on the wifi hears about an event the moment the server has it. */
 export const listen = (onEvent: (e: FarmEvent[]) => void, onState: (n: Net) => void): (() => void) => {
+  if (!RELAY) return () => {};
   let es: EventSource | undefined;
   let stopped = false;
   const open = () => {
     if (stopped) return;
-    es = new EventSource('/api/stream');
+    es = new EventSource(`${RELAY}/api/stream`);
     es.onopen = () => onState('live');
     es.onmessage = (m) => {
       try {

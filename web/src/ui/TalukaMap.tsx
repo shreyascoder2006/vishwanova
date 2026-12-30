@@ -17,7 +17,7 @@ import type { SpreadRun } from '../../../shared/spread.ts';
 
 export type Layer = 'radar' | 'wave' | 'water' | 'runs';
 
-const LEVEL: Record<Cell['level'], string> = {
+export const LEVEL: Record<Cell['level'], string> = {
   clear: '#e9e7de',
   watch: '#a9d8b4',
   warning: '#f6bd4a',
@@ -34,9 +34,11 @@ type Props = {
   onCell?: (c: Cell) => void;
   selected?: string;
   heroAt?: Point;
+  /** A thumbnail: name the towns only, large enough to read. */
+  compact?: boolean;
 };
 
-export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, selected, heroAt }: Props) {
+export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, selected, heroAt, compact }: Props) {
   const b = useMemo(() => bounds(geo), [geo]);
   const pad = 1.5;
   const vb = { x: b.minX - pad, y: b.minY - pad, w: b.maxX - b.minX + pad * 2, h: b.maxY - b.minY + pad * 2 };
@@ -91,6 +93,7 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
             return (
               <g key={c.id}>
                 <path
+                  data-cell={c.id}
                   d={d(pts)} fill={fill} stroke={selected === c.id ? '#1d2235' : '#ffffff'} strokeWidth={selected === c.id ? 0.18 : 0.12}
                   style={{ cursor: onCell ? 'pointer' : 'default' }}
                   onClick={() => onCell?.(c)}
@@ -156,9 +159,15 @@ export function TalukaMap({ geo, season, spread, layer, showWind, hour, onCell, 
         {geo.villages.map((v) => (
           <g key={v.name} pointerEvents="none">
             <circle cx={v.at[0]} cy={Y(v.at[1])} r={v.town ? 0.24 : 0.15} fill={v.town ? '#e8761a' : '#4a5169'} stroke="#fff" strokeWidth={0.07} />
-            <text x={v.at[0] + 0.32} y={Y(v.at[1]) + 0.15} fontSize={v.town ? 0.58 : 0.45} fill={v.town ? '#1d2235' : '#3a4158'} stroke="#fff" strokeWidth={0.14} strokeLinejoin="round" paintOrder="stroke" fontFamily="var(--sans)" fontWeight={v.town ? 700 : 600}>{v.name}</text>
+            <text x={v.at[0] + 0.32} y={Y(v.at[1]) + 0.15} display={compact && !v.town ? 'none' : undefined} fontSize={compact ? 0.95 : v.town ? 0.58 : 0.45} fill={v.town ? '#1d2235' : '#3a4158'} stroke="#fff" strokeWidth={0.14} strokeLinejoin="round" paintOrder="stroke" fontFamily="var(--sans)" fontWeight={v.town ? 700 : 600}>{v.name}</text>
           </g>
         ))}
+
+        {/* two kilometres, drawn in map units so it stays true at any size */}
+        <g stroke="#6f758b" strokeWidth={0.08} pointerEvents="none">
+          <path d={`M${vb.x + vb.w - 3},${vb.y + vb.h - 0.7}h2M${vb.x + vb.w - 3},${vb.y + vb.h - 0.95}v0.5M${vb.x + vb.w - 1},${vb.y + vb.h - 0.95}v0.5`} fill="none" />
+          <text x={vb.x + vb.w - 2} y={vb.y + vb.h - 1.05} fontSize={0.7} fill="#6f758b" stroke="none" textAnchor="middle" fontFamily="var(--mono)">2 km</text>
+        </g>
 
         {heroAt && (
           <g pointerEvents="none">

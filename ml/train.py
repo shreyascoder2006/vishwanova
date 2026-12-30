@@ -3,10 +3,13 @@
 MobileNetV3-Large (ImageNet) with one linear layer after global pooling, so the class activation map
 ("where the model looked") falls out of the same forward pass: map = sum_k w_ck * feature_k (Zhou et al., 2016).
 
-Three splits that are never mixed:
-  lab_test    PlantVillage photos held out before training
-  field_val   20 % of PlantDoc's training photos: temperature and the "not sure" threshold are chosen here
-  field_test  PlantDoc's own test split: touched once, at the end
+Splits that are never mixed, all of them made by ml/prepare.py and ml/prepare_field.py:
+  lab_test       PlantVillage photos held out before training
+  field_heldout  a quarter of the field photographs, held out whole: temperature and the "not sure"
+                 threshold are chosen here
+
+The model that ships was trained before prepare_field.py held photographs back, and its field score
+comes from ml/score_field.py instead. Read that file before trusting any field number from this one.
 
     python ml/train.py <cache-dir> <out-dir> [epochs]
 """
@@ -36,9 +39,9 @@ def cut(items, frac):
 
 lab_train, lab_test = cut(listing("lab"), 0.2)
 field_train = listing("field_train")
-field_val = listing("field_val")
+field_val = listing("field_heldout")
 if not field_val: field_train, field_val = cut(field_train, 0.2)
-field_test = listing("field_test")
+field_test = listing("field_test")   # empty unless an untouched test set is put there by hand
 # Field photos arrive separately. Until they do, the field splits are empty and the run says so:
 # the model is then lab-trained and lab-tested only, which is exactly the weakness to be honest about.
 if not field_val and field_test: field_test, field_val = cut(field_test, 0.4)

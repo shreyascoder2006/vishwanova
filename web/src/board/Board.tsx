@@ -1,36 +1,43 @@
 /**
- * The taluka board — what the extension officer at Niphad sees.
+ * The taluka map — what the extension officer at Niphad works from.
  *
- * Deliberately the opposite surface to the phone: dark, dense, every number live, built for a desk
- * and a wide screen. The officer never sees an individual plot. Reports are rolled up to 2 km cells
- * before they reach this screen, so the question answerable here is "where is this going next", not
- * "whose field is it".
+ * The officer never sees an individual plot. Reports are rolled up to 2 km cells before they reach
+ * this screen, so the question answerable here is "where is this going next", not "whose field is
+ * it".
  */
 
 import { useMemo, useState } from 'react';
 import type { Cell } from '../../../shared/types.ts';
 import type { Dhaga } from '../lib/store.ts';
-import { TalukaMap, type Layer } from '../ui/TalukaMap.tsx';
-import { Bars, Big, Spark } from '../ui/bits.tsx';
-import { downwindOf } from '../../../shared/spread.ts';
+import { LEVEL, TalukaMap, type Layer } from '../ui/TalukaMap.tsx';
+import { Bars } from '../ui/bits.tsx';
 import { custody } from '../../../shared/transport.ts';
 import { CLASS_LABELS } from '../../../shared/rules.ts';
-import { summarise } from '../../../shared/weather.ts';
+import { addDays, summarise } from '../../../shared/weather.ts';
 import { plotOf } from '../../../shared/season.ts';
+import { fmtDay, plainDates } from '../shell/ui.tsx';
+import { downwindVillages, logWarnings, lotCode, warnedOn } from '../shell/insights.ts';
 
-const LAYERS: { id: Layer; name: string; sub: string }[] = [
-  { id: 'radar', name: 'Pest radar', sub: 'reports rolled to 2 km cells, plus the 72-hour plume' },
-  { id: 'wave', name: 'Harvest wave', sub: 'crates coming due, by village, next two weeks' },
-  { id: 'water', name: 'Water commons', sub: 'water kept in the ground by skipping before rain' },
-  { id: 'runs', name: 'Pooled runs', sub: 'vehicles, free capacity and chain of custody' },
+const LAYERS: { id: Layer; name: string }[] = [
+  { id: 'radar', name: 'Pest radar' },
+  { id: 'wave', name: 'Harvest wave' },
+  { id: 'water', name: 'Water' },
+  { id: 'runs', name: 'Transport' },
 ];
 
-export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
-  const [layer, setLayer] = useState<Layer>((LAYERS.find((l) => l.id === start)?.id as Layer) ?? 'radar');
+export function Board({ d, layer: chosen, onLayer, paired }: {
+  d: Dhaga; layer?: Layer; onLayer?: (l: Layer) => void;
+  /** Beside the farmer's phone, where her own plot may be marked. The officer's screens never mark one. */
+  paired?: boolean;
+}) {
+  // On its own screen the address picks the layer; beside the phone the board keeps its own.
+  const [own, setOwn] = useState<Layer>('radar');
+  const layer = chosen ?? own;
+  const pick = onLayer ?? setOwn;
   const [hour, setHour] = useState(18);
   const [wind, setWind] = useState(true);
   const [cell, setCell] = useState<Cell | null>(null);
-  const [sent, setSent] = useState(0);
+  const [busy, setBusy] = useState(false);
 
   const hero = d.season ? plotOf(d.season, d.plotId) : undefined;
 
@@ -39,134 +46,93 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
     [d.events],
   );
 
-  const downwind = useMemo(() => {
-    if (!d.spread) return [];
-    return downwindOf(d.spread);
-  }, [d.season, d.spread]);
+  const downwind = useMemo(() => downwindVillages(d.spread).slice(0, 6), [d.spread]);
 
   if (!d.geo || !d.season || !d.weather) {
-    return <div className="board" style={{ display: 'grid', placeItems: 'center', color: 'var(--text-3)' }}>Loading Niphad…</div>;
+    return <div className="board"><div className="loading">Loading Niphad…</div></div>;
   }
 
   const s = d.season;
-  const today = summarise(d.weather, d.day);
-  const outbreaks = s.cells.filter((c) => c.level === 'outbreak').length;
-  const warnings = s.cells.filter((c) => c.level === 'warning').length;
-  const rainSeries = Array.from({ length: 14 }, (_, i) => summarise(d.weather!, addDay(d.day, i - 13)).rain);
+  const rainSeries = Array.from({ length: 14 }, (_, i) => summarise(d.weather!, addDays(d.day, i - 13)).rain);
+  const warned = warnedOn(d.events, d.day);
+  const pending = downwind.filter((v) => !warned.has(v.village));
+  const now = d.spread?.timeline[hour];
 
-  const warnDownwind = () => {
-    for (const c of downwind.slice(0, 6)) {
-      void d.record('advisory', { kind: 'downwind', cell: c.cellId, exposure: +c.score.toFixed(2), village: c.village }, 'officer-1', d.plotId);
-    }
-    setSent(downwind.slice(0, 6).length);
+  const warnDownwind = async () => {
+    setBusy(true);
+    await logWarnings(d, pending);
+    setBusy(false);
   };
 
   return (
     <div className="board">
-      <header className="board-head">
-        <div className="row" style={{ gap: 14 }}>
-          <div>
-            <div className="board-title">Niphad taluka</div>
-            <div className="board-sub">Nashik · {s.cells.length} cells of 2 km · {d.world?.plots.length} plots · kharif 2026</div>
-          </div>
-        </div>
-        <div className="row" style={{ gap: 18 }}>
-          <Stat label="Outbreak cells" value={outbreaks} tone="alarm" />
-          <Stat label="Warning" value={warnings} tone="sun" />
-          <Stat label="Rain today" value={`${today.rain.toFixed(1)} mm`} />
-          <Stat label="Wind" value={`${today.windMax.toFixed(0)} kph`} />
-          <div className={`pill ${d.net === 'live' ? 'live' : 'sim'}`}>{d.net === 'live' ? 'relay live' : 'standalone'}</div>
-        </div>
-      </header>
-
       <div className="board-main">
-        <aside className="rail">
-          <div className="panel">
-            <h4>Layer</h4>
-            {LAYERS.map((l) => (
-              <button key={l.id} className="layer" data-on={layer === l.id} onClick={() => setLayer(l.id)}>
-                <strong>{l.name}</strong>
-                <span>{l.sub}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="panel">
-            <h4>72-hour spread forecast</h4>
-            <p className="note">
-              A Gaussian plume on the 2 km grid, driven hour by hour by the live wind and rain. Spores
-              are released where leaves are wet and land where the next cell is receptive.
-            </p>
-            <input type="range" min={0} max={71} value={hour} onChange={(e) => setHour(+e.target.value)} />
-            <div className="row between num" style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-              <span>+{hour} h</span>
-              <span>{d.spread?.timeline[hour]?.windKph.toFixed(0)} kph from {d.spread?.timeline[hour]?.dirDeg.toFixed(0)}°</span>
+        <section className="stage">
+          <div className="stage-bar">
+            <div className="seg" role="group" aria-label="Map layer">
+              {LAYERS.map((l) => (
+                <button key={l.id} aria-pressed={layer === l.id} onClick={() => pick(l.id)}>{l.name}</button>
+              ))}
             </div>
-            <label className="row" style={{ gap: 8, marginTop: 10, fontSize: 12.5, color: 'var(--text-2)' }}>
-              <input type="checkbox" checked={wind} onChange={(e) => setWind(e.target.checked)} /> show the wind field
+            <label className="check">
+              <input type="checkbox" checked={wind} onChange={(e) => setWind(e.target.checked)} /> Wind
             </label>
           </div>
 
-          <div className="panel">
-            <h4>Downwind of the worst cell</h4>
-            {downwind.length ? (
-              <>
-                {downwind.slice(0, 6).map((c) => (
-                  <div className="kv" key={c.cellId}>
-                    <span className="k">{c.village}</span>
-                    <span className="v" style={{ color: c.score > 0.5 ? 'var(--glow-alarm)' : 'var(--glow-sun)' }}>{(c.score * 100).toFixed(0)}% · +{c.peakHour} h</span>
-                  </div>
-                ))}
-                <button className="act saffron sm" style={{ marginTop: 11 }} onClick={warnDownwind} disabled={sent > 0}>
-                  {sent ? `✓ ${sent} villages warned` : `Warn ${downwind.slice(0, 6).length} villages downwind`}
-                </button>
-                <p className="note" style={{ marginTop: 8 }}>
-                  Each warning is an event on those plots' own records, so a farmer can see when it arrived and what it said.
-                </p>
-              </>
-            ) : <p className="note">Nothing is upwind of anything today.</p>}
+          <div className="stage-map">
+            <TalukaMap
+              geo={d.geo} season={s} spread={d.spread} layer={layer} showWind={wind} hour={hour}
+              onCell={setCell} selected={cell?.id} heroAt={paired ? hero?.plot.at : undefined}
+            />
           </div>
-        </aside>
 
-        <section className="stage">
-          <TalukaMap
-            geo={d.geo} season={s} spread={d.spread} layer={layer} showWind={wind} hour={hour}
-            onCell={setCell} selected={cell?.id} heroAt={hero?.plot.at}
-          />
-          <div className="legend">
-            {layer === 'radar' && <><i style={{ background: '#e9e7de' }} />clear<i style={{ background: '#a9d8b4' }} />watch<i style={{ background: '#f6bd4a' }} />warning<i style={{ background: '#e2483d' }} />outbreak<span style={{ marginLeft: 8, color: 'var(--text-3)' }}>hatched = forecast exposure</span></>}
-            {layer === 'wave' && <><i style={{ background: 'rgba(214,122,20,.22)' }} />few<i style={{ background: 'rgba(214,122,20,.75)' }} />many crates due</>}
-            {layer === 'water' && <><i style={{ background: 'rgba(29,122,76,.18)' }} />little<i style={{ background: 'rgba(29,122,76,.68)' }} />much water kept</>}
-            {layer === 'runs' && <span style={{ color: 'var(--text-3)' }}>vehicles and custody in the panel at right</span>}
+          <div className="stage-foot">
+            {layer === 'radar' && (
+              <div className="timeline" title="A Gaussian plume on the 2 km grid, driven hour by hour by the wind and rain">
+                <strong>+{hour} h</strong>
+                <input type="range" min={0} max={71} value={hour} onChange={(e) => setHour(+e.target.value)} aria-label="Hours ahead in the spread forecast" />
+                <span>{now ? `${now.windKph.toFixed(0)} kph from ${now.dirDeg.toFixed(0)}°` : ''}</span>
+              </div>
+            )}
+            <div className="legend">
+              {layer === 'radar' && <><i style={{ background: LEVEL.clear }} />clear<i style={{ background: LEVEL.watch }} />watch<i style={{ background: LEVEL.warning }} />warning<i style={{ background: LEVEL.outbreak }} />outbreak<span>hatched = forecast exposure</span></>}
+              {layer === 'wave' && <><i style={{ background: 'rgba(214,122,20,.22)' }} />few<i style={{ background: 'rgba(214,122,20,.75)' }} />many crates due</>}
+              {layer === 'water' && <><i style={{ background: 'rgba(29,122,76,.18)' }} />little<i style={{ background: 'rgba(29,122,76,.68)' }} />much water kept</>}
+              {layer === 'runs' && <span>Vehicles and custody are listed beside the map</span>}
+            </div>
           </div>
-          <div className="scalebar"><span /> 2 km</div>
         </section>
 
         <aside className="rail">
-          {cell ? (
+          {cell && (
             <div className="panel">
-              <div className="row between"><h4 style={{ margin: 0 }}>{cell.village}</h4><button className="x" onClick={() => setCell(null)}>✕</button></div>
+              <div className="row between"><h4 style={{ margin: 0 }}>{cell.village}</h4><button className="x" onClick={() => setCell(null)} aria-label="Close">✕</button></div>
               <div className="num" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 9 }}>cell {cell.id}</div>
               <div className="kv"><span className="k">Plots in this cell</span><span className="v">{cell.plots}</span></div>
               <div className="kv"><span className="k">Reporting</span><span className="v">{cell.reports}</span></div>
               <div className="kv"><span className="k">Level</span><span className="v" style={{ textTransform: 'capitalize' }}>{cell.level}</span></div>
               {cell.classes.map((c) => <div className="kv" key={c.cls}><span className="k">{CLASS_LABELS[c.cls]?.en ?? c.cls}</span><span className="v">{c.n}</span></div>)}
-              <p className="note" style={{ marginTop: 9 }}>
-                Which plots these are is not on this screen and not in the response this screen receives.
-              </p>
+              <p className="note" style={{ marginTop: 9 }}>Which plots these are is not on this screen.</p>
             </div>
-          ) : (
+          )}
+
+          {layer === 'radar' && (
             <div className="panel">
-              <h4>Across the taluka today</h4>
-              <div className="kv"><span className="k">Scans recorded</span><span className="v">{d.events.filter((e) => e.kind === 'scan').length}</span></div>
-              <div className="kv"><span className="k">Questions asked</span><span className="v">{d.events.filter((e) => e.kind === 'question').length}</span></div>
-              <div className="kv"><span className="k">Escalated to you</span><span className="v" style={{ color: 'var(--glow-sun)' }}>{d.events.filter((e) => e.kind === 'question' && !(e.body as { confident?: boolean }).confident).length}</span></div>
-              <div className="kv"><span className="k">Water kept</span><span className="v">{s.water.savedMl.toFixed(1)} ML</span></div>
-              <div className="kv"><span className="k">Crates booked</span><span className="v">{s.bookings.reduce((a, b) => a + b.crates, 0)}</span></div>
-              <div style={{ marginTop: 10 }}>
-                <div className="note" style={{ marginBottom: 4 }}>Rain, last 14 days</div>
-                <Bars values={rainSeries} colour="var(--glow-sky)" />
-              </div>
+              <h4>Downwind of reported disease</h4>
+              {downwind.length ? (
+                <>
+                  {downwind.map((c) => (
+                    <div className="kv" key={c.cellId}>
+                      <span className="k">{c.village}</span>
+                      <span className="v" style={{ color: c.score > 0.5 ? 'var(--glow-alarm)' : 'var(--glow-sun)' }}>{(c.score * 100).toFixed(0)}% · +{c.peakHour} h</span>
+                    </div>
+                  ))}
+                  <button className="act saffron sm" style={{ marginTop: 11 }} onClick={warnDownwind} disabled={busy || !pending.length}>
+                    {pending.length ? `Warn ${pending.length} villages downwind` : `✓ ${warned.size} villages warned`}
+                  </button>
+                  <p className="note" style={{ marginTop: 8 }}>A warning is logged on the event record. It is not yet pushed to phones.</p>
+                </>
+              ) : <p className="note">Nothing is upwind of anything today.</p>}
             </div>
           )}
 
@@ -176,7 +142,7 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
               <p className="note">When everything ripens in the same week the rate collapses. This is the week-by-week picture across the taluka.</p>
               {s.wave.map((w) => (
                 <div className="kv" key={w.week}>
-                  <span className="k">{w.week}</span>
+                  <span className="k">Week of {fmtDay(w.week)}</span>
                   <span className="v" style={{ color: w.glut ? 'var(--glow-alarm)' : undefined }}>{w.crates.toLocaleString('en-IN')} {w.glut ? '· glut' : ''}</span>
                 </div>
               ))}
@@ -212,7 +178,7 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
                 const c = custody(l);
                 return (
                   <div key={l.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 8 }}>
-                    <div className="note" style={{ marginBottom: 4 }}>Lot {l.id.slice(-6)} · chain of custody</div>
+                    <div className="note" style={{ marginBottom: 4 }}>Lot {lotCode(l.id)} · chain of custody</div>
                     {c.legs.map((leg) => (
                       <div className="kv" key={`${leg.from}-${leg.to}`}><span className="k">{leg.from} → {leg.to}</span><span className="v" style={{ color: leg.lostKg > 0 ? 'var(--glow-alarm)' : 'var(--glow-leaf)' }}>{leg.lostKg > 0 ? `−${leg.lostKg} kg` : 'intact'}</span></div>
                     ))}
@@ -222,6 +188,19 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
               })}
             </div>
           )}
+
+          <div className="panel">
+            <h4>Across the taluka today</h4>
+            <div className="kv"><span className="k">Outbreak cells</span><span className="v" style={{ color: 'var(--glow-alarm)' }}>{s.cells.filter((c) => c.level === 'outbreak').length}</span></div>
+            <div className="kv"><span className="k">Warning cells</span><span className="v" style={{ color: 'var(--glow-sun)' }}>{s.cells.filter((c) => c.level === 'warning').length}</span></div>
+            <div className="kv"><span className="k">Scans recorded</span><span className="v">{d.events.filter((e) => e.kind === 'scan').length}</span></div>
+            <div className="kv"><span className="k">Water kept</span><span className="v">{s.water.savedMl.toFixed(2)} ML</span></div>
+            <div className="kv"><span className="k">Crates booked</span><span className="v">{s.bookings.reduce((a, b) => a + b.crates, 0)}</span></div>
+            <div style={{ marginTop: 10 }}>
+              <div className="note" style={{ marginBottom: 4 }}>Rain, last 14 days</div>
+              <Bars values={rainSeries} colour="var(--glow-sky)" />
+            </div>
+          </div>
 
           <div className="panel">
             <h4>Arriving now</h4>
@@ -234,10 +213,6 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
                 </div>
               );
             }) : <p className="note">Nothing yet. Scan a leaf on the phone and it lands here.</p>}
-            <p className="note" style={{ marginTop: 8 }}>
-              Nothing on this screen is stored as a number. The cells, the plume and every total above are
-              rebuilt from the event log each time it changes.
-            </p>
           </div>
         </aside>
       </div>
@@ -248,26 +223,9 @@ export function Board({ d, layer: start }: { d: Dhaga; layer?: string }) {
             <strong style={{ fontSize: 12, letterSpacing: '.09em', textTransform: 'uppercase', color: 'var(--text-3)' }}>What that changed</strong>
             <span className="x">✕</span>
           </div>
-          {d.ripple.slice(0, 5).map((r, i) => <div key={i} className="ripple-line">{r}</div>)}
+          {d.ripple.slice(0, 5).map((r, i) => <div key={i} className="ripple-line">{plainDates(r)}</div>)}
         </div>
       )}
     </div>
   );
 }
-
-function Stat({ label, value, tone }: { label: string; value: string | number; tone?: 'alarm' | 'sun' }) {
-  return (
-    <div style={{ textAlign: 'right' }}>
-      <div className="num" style={{ fontSize: 19, fontWeight: 700, color: tone === 'alarm' ? 'var(--glow-alarm)' : tone === 'sun' ? 'var(--glow-sun)' : 'var(--text)' }}>{value}</div>
-      <div style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--text-3)' }}>{label}</div>
-    </div>
-  );
-}
-
-const addDay = (d: string, n: number): string => {
-  const t = new Date(`${d}T00:00:00Z`);
-  t.setUTCDate(t.getUTCDate() + n);
-  return t.toISOString().slice(0, 10);
-};
-
-export { Spark, Big };

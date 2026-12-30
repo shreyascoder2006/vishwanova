@@ -94,7 +94,7 @@ export const TREATMENTS: readonly Treatment[] = [
     action: 'Spray in the next dry window, and keep two different groups in rotation.',
     actionMr: 'पुढच्या कोरड्या वेळेत फवारणी करा; दोन वेगळे गट आलटून पालटून वापरा.',
     options: [
-      P('Azoxystrobin 23% SC', 'अॅझोक्सिस्ट्रोबिन २३% SC', 500, 'ml', 500, 3, 'FRAC 11', 94),
+      P('Azoxystrobin 23% SC', 'ॲझोक्सिस्ट्रोबिन २३% SC', 500, 'ml', 500, 3, 'FRAC 11', 94),
       P('Mancozeb 75% WG', 'मॅन्कोझेब ७५% WG', 1000, 'g', 500, 6, 'FRAC M3', 2072, true),
       P('Metiram 70% WG', 'मेटिराम ७०% WG', 2500, 'g', 625, 6, 'FRAC M3', 2443, true),
     ],
@@ -117,7 +117,7 @@ export const TREATMENTS: readonly Treatment[] = [
     action: 'Spray in the next dry window; remove the worst leaves first.',
     actionMr: 'पुढच्या कोरड्या वेळेत फवारणी करा; आधी जास्त बाधित पाने काढा.',
     options: [
-      P('Azoxystrobin 25% + Boscalid 35% WG', 'अॅझोक्सिस्ट्रोबिन २५% + बॉस्कालिड ३५% WG', 500, 'g', 500, 10, 'FRAC 11 + 7', 4769),
+      P('Azoxystrobin 25% + Boscalid 35% WG', 'ॲझोक्सिस्ट्रोबिन २५% + बॉस्कालिड ३५% WG', 500, 'g', 500, 10, 'FRAC 11 + 7', 4769),
       P('Mancozeb 75% WG', 'मॅन्कोझेब ७५% WG', 1000, 'g', 500, 6, 'FRAC M3', 2072, true),
     ],
     cultural: [
@@ -247,7 +247,7 @@ export const TREATMENTS: readonly Treatment[] = [
     action: 'Spray in the next dry window and clear the fallen leaves.',
     actionMr: 'पुढच्या कोरड्या वेळेत फवारणी करा व गळलेली पाने काढा.',
     options: [
-      P('Azoxystrobin 23% SC', 'अॅझोक्सिस्ट्रोबिन २३% SC', 500, 'ml', 500, 3, 'FRAC 11', 94),
+      P('Azoxystrobin 23% SC', 'ॲझोक्सिस्ट्रोबिन २३% SC', 500, 'ml', 500, 3, 'FRAC 11', 94),
       P('Mancozeb 75% WP', 'मॅन्कोझेब ७५% WP', 2000, 'g', 750, 15, 'FRAC M3', 2135, true),
     ],
     cultural: ['Clear fallen leaves from under the plants; the spores sit there.'],

@@ -33,7 +33,6 @@ export type Practice = {
   readonly payoffMr: string;
 };
 
-const PER_ACRE_MM_LITRES = 4046.86;
 /** Rough pumping cost in this corridor; the screen marks it as an estimate, not a bill. */
 const RUPEES_PER_KILOLITRE = 3.2;
 
@@ -54,8 +53,8 @@ export function practicesFor(state: PlotState, season: Season): Practice[] {
       nameMr: 'पावसाआधी पाणी वगळले',
       why: 'Water put on a day before rain runs past the roots, and the whole village draws on the same aquifer.',
       whyMr: 'पावसाआधी दिलेले पाणी मुळांच्या खाली जाते; तीच विहीर संपूर्ण गाव वापरते.',
-      done: Math.round(savedKl / Math.max(1, state.plot.acres * PER_ACRE_MM_LITRES * 4 / 1000)),
-      possible: 6,
+      done: state.skipped.done,
+      possible: Math.max(1, state.skipped.of),
       payoff: `${savedKl.toFixed(1)} kilolitres kept in the ground, about ₹${Math.round(savedKl * RUPEES_PER_KILOLITRE)} of pumping not paid for`,
       payoffMr: `${savedKl.toFixed(1)} किलोलिटर पाणी जमिनीत राहिले, सुमारे ₹${Math.round(savedKl * RUPEES_PER_KILOLITRE)} चा पंपखर्च वाचला`,
     },

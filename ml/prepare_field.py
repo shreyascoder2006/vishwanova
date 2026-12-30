@@ -7,18 +7,23 @@ leaf model on, and the wrong thing to skip, because a model trained only on Plan
 leaves on a plain background does far worse in a field than its lab accuracy suggests
 (Barbedo 2018, Biosystems Engineering 172, 84-91).
 
-The mirrors used here carry bounding boxes, so each annotated leaf is cropped out with a margin,
-which gives several hundred field crops instead of a few hundred whole scenes.
+The mirrors carry bounding boxes, so each annotated leaf is cropped out with a margin, which gives
+several thousand field crops instead of a few hundred whole scenes.
 
     python ml/prepare_field.py <raw-dir> <cache-dir>
 
-Writes <cache-dir>/field_train and <cache-dir>/field_test. The two come from different source files,
-so no photograph contributes a crop to both.
+Writes <cache-dir>/field_train only. Scoring is a separate script, ml/score_field.py, because of a
+mistake worth not repeating: the model that ships was trained from pd/val and pd/val2, a mirror in
+which seven of the ten names are swapped, and scored on pd/test, which holds the same photographs
+under the right names. Both faults are fixed here — training now reads the correctly named
+pd/train0 and pd/train1, and score_field.py scores on photographs no training crop came from,
+matching them by content and not by file.
 """
 from __future__ import annotations
 
 import io
 import pathlib
+import random
 import sys
 
 import pyarrow.parquet as pq
@@ -40,13 +45,15 @@ CLASS = {
     "grape leaf black rot": "grape_black_rot",
 }
 
-# train and test come from separate files so a photograph never lands in both
-SPLITS = {"field_train": ["pd/val.parquet", "pd/val2.parquet"], "field_test": ["pd/test.parquet"]}
+# The correctly named half. Hold photographs back here, never crops: two crops of one photograph are
+# near-copies, so splitting by crop scores the model on leaves it has already seen.
+SOURCES = ["pd/train0.parquet", "pd/train1.parquet"]
+HOLD_OUT = 0.25
 
 
 def crops(file: pathlib.Path):
-    table = pq.ParquetFile(file).read(columns=["image", "objects"])
-    for img, obj in zip(table["image"].to_pylist(), table["objects"].to_pylist()):
+    table = pq.ParquetFile(file).read(columns=["image_id", "image", "objects"])
+    for pid, img, obj in zip(table["image_id"].to_pylist(), table["image"].to_pylist(), table["objects"].to_pylist()):
         names = obj.get("category_name") or obj.get("category") or []
         boxes = obj.get("bbox") or []
         if not names or len(names) != len(boxes):
@@ -69,23 +76,26 @@ def crops(file: pathlib.Path):
             s = 256 / min(crop.size)
             if s > 1:
                 crop = crop.resize((max(256, round(crop.width * s)), max(256, round(crop.height * s))), Image.BICUBIC)
-            yield cls, crop
+            yield str(pid), cls, crop
 
 
 def main() -> None:
-    for split, files in SPLITS.items():
-        n = 0
-        for file in files:
-            path = RAW / file
-            if not path.exists():
-                print("missing", path)
-                continue
-            for cls, crop in crops(path):
-                d = OUT / split / cls
-                d.mkdir(parents=True, exist_ok=True)
-                crop.save(d / f"{path.stem}-{n}.jpg", quality=90)
-                n += 1
-        print(split, n, flush=True)
+    rng = random.Random(11)
+    kept: dict[str, str] = {}
+    counts: dict[str, int] = {"field_train": 0, "field_heldout": 0}
+    for file in SOURCES:
+        path = RAW / file
+        if not path.exists():
+            print("missing", path)
+            continue
+        for pid, cls, crop in crops(path):
+            # Every crop of one photograph goes to the same side of the split.
+            split = kept.setdefault(pid, "field_heldout" if rng.random() < HOLD_OUT else "field_train")
+            d = OUT / split / cls
+            d.mkdir(parents=True, exist_ok=True)
+            crop.save(d / f"{path.stem}-{pid}-{counts[split]}.jpg", quality=90)
+            counts[split] += 1
+    print(counts, len(kept), "photographs", flush=True)
 
 
 if __name__ == "__main__":

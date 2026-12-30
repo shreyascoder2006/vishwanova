@@ -1,10 +1,10 @@
 /**
  * The outbox: what the phone does when there is no signal, which in an orchard is most of the time.
  *
- * Everything the farmer does is written to IndexedDB first and sent afterwards, in the order it
- * happened. Nothing waits for the network, nothing is lost if the browser is closed, and because
- * every event carries its own id, a retry after a half-finished send is harmless — the server keeps
- * the first copy and reports the rest as duplicates.
+ * Everything the farmer does is written to IndexedDB first, in the order it happened, so nothing
+ * waits for the network and nothing is lost if the browser is closed. Once there is a relay server
+ * (see api.ts) the queue is sent to it; every event carries its own id, so a retry after a
+ * half-finished send is harmless.
  */
 
 import type { FarmEvent } from '../../../shared/types.ts';

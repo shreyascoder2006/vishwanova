@@ -266,6 +266,8 @@ export type PlotState = {
   readonly expectedPicking?: string;
   readonly expectedCrates: number;
   readonly litresSaved: number;
+  /** Waterings skipped before rain, out of every watering the record knows about. */
+  readonly skipped: { readonly done: number; readonly of: number };
   readonly streak: number;
 };
 

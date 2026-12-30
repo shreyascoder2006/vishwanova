@@ -6,9 +6,9 @@
  * is not a vehicle, it is space on a run: a specific vehicle, a specific departure, a stated capacity.
  *
  * Four things this has to get right, because they are what people actually get burned by:
- *   1. Two farmers must never be sold the same space. Reservation is a single check-and-write;
- *      the server runs it inside one transaction, and tests/transport.test.ts fires overlapping
- *      requests at it to prove the capacity is never oversold.
+ *   1. Two farmers must never be sold the same space. Reservation is a single check-and-write with
+ *      no side effects, so a server can run it unchanged inside one transaction. The prototype has
+ *      no server, so here it runs on the phone, against the bookings the phone knows about.
  *   2. The fare is shown in full before she commits, split into what she pays, what the driver gets
  *      and what the platform takes. If any part changes, she has to approve again.
  *   3. Custody is recorded at each handover, with quantity, condition and who received it, so a
@@ -75,8 +75,8 @@ export type ReserveResult =
   | { readonly ok: false; readonly reason: 'full' | 'gone' | 'fare-changed' | 'duplicate'; readonly message: string; readonly freeKg?: number };
 
 /**
- * Reserve space against one specific vehicle. Pure, so it can be tested on its own and run inside
- * the server's transaction unchanged.
+ * Reserve space against one specific vehicle. Pure, so it can be checked on its own and moved into a
+ * server's transaction unchanged.
  */
 export function reserve(
   run: Run | undefined,

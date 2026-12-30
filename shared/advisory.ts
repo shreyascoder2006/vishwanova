@@ -67,8 +67,8 @@ export function advisoriesFor(
           ? [
               `${t.action}`,
               `Spray ${option.product}, ${perAcre(option.perHa, option.unit)} per acre in ${Math.round(option.water / 2.4711)} litres of water.`,
-              w ? `The next dry window is ${when(w.from)} — ${w.dryHours} dry hours, wind ${w.windKph.toFixed(0)} kph.` : 'No dry window in the next 72 hours; the forecast is wet throughout.',
-              `Waiting period ${option.waitDays} days: nothing picked from this plot may be sold before ${addDays(today, option.waitDays)}.`,
+              w ? `The next dry window is ${when(w.from)} — ${w.dryHours} dry hours, wind ${w.windAtStart.toFixed(0)} kph.` : 'No dry window in the next 72 hours; it is wet throughout.',
+              `Waiting period ${option.waitDays} days: do not pick from this plot before ${addDays(today, option.waitDays)}.`,
               clash ? `That pushes past your expected picking on ${state.expectedPicking}. Pick first, then spray, or choose a shorter waiting period.` : '',
               `${option.group}. Do not use the same group twice running.`,
             ].filter(Boolean).join(' ')
@@ -78,7 +78,7 @@ export function advisoriesFor(
               t.actionMr,
               `${option.mr}, एकरी ${perAcre(option.perHa, option.unit)}, ${Math.round(option.water / 2.4711)} लिटर पाण्यात.`,
               w ? `पुढील कोरडी वेळ: ${whenMr(w.from)} — ${w.dryHours} तास कोरडे.` : 'पुढील ७२ तासांत कोरडी वेळ नाही.',
-              `प्रतीक्षा कालावधी ${option.waitDays} दिवस: ${addDays(today, option.waitDays)} पूर्वी माल विकू नका.`,
+              `प्रतीक्षा कालावधी ${option.waitDays} दिवस: ${addDays(today, option.waitDays)} पूर्वी तोडणी करू नका.`,
             ].filter(Boolean).join(' ')
           : t.actionMr,
         window: w ? { from: w.from, to: w.to } : undefined,

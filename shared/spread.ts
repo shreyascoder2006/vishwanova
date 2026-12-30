@@ -7,11 +7,10 @@
  * likes (Aylor 2003, Ecology 84(8); Brown & Hovmøller 2002, Science 297). Late blight in particular
  * moves in wind-driven rain.
  *
- * This is a deliberately simple Gaussian plume, run on a 2 km grid against the live hourly wind and
+ * This is a deliberately simple Gaussian plume, run on a 2 km grid against the hourly wind and
  * rain, and it is not calibrated against field observations — there is no field data to calibrate it
  * against yet. What it is for is ranking: which villages are most exposed, in what order, so the
- * officer warns those first. tools/backtest.mjs scores exactly that ranking over the recorded season
- * against two baselines, and the number it produces is the one the screens quote.
+ * officer warns those first. That ranking has not been checked against real outbreaks either.
  */
 
 import type { Cell, Point } from './types.ts';

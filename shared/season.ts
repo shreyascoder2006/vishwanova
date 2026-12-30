@@ -3,8 +3,8 @@
  *
  * Every screen, on every device, rebuilds the whole taluka's season from the same three things: a
  * seed, Niphad's recorded hourly weather, and the events in the record. Nothing is stored half-way
- * through. That is what lets a scan taken on a phone with no signal change the taluka board the
- * moment it syncs, and what makes the season replayable to any day.
+ * through. That is what lets a scan on the phone change the taluka board beside it, and what makes
+ * the season replayable to any day.
  *
  * What is real here: the taluka boundary, the villages, the roads and canals (OpenStreetMap), and
  * every hour of weather (Open-Meteo). What is invented: the 214 farmers, their plots and everything
@@ -142,12 +142,13 @@ type Override = {
   handovers: Map<string, Lot['handovers'][number][]>;
   practices: Map<string, number>;
   practiceLitres: Map<string, number>;
+  skips: Map<string, number>;
   reported: Map<string, { cls: string; on: string }[]>;
 };
 
 const emptyOverrides = (): Override => ({
   scans: new Map(), sprays: new Map(), irrigation: new Map(), pickings: new Map(),
-  advisories: [], bookings: [], handovers: new Map(), practices: new Map(), practiceLitres: new Map(), reported: new Map(),
+  advisories: [], bookings: [], handovers: new Map(), practices: new Map(), practiceLitres: new Map(), skips: new Map(), reported: new Map(),
 });
 
 const push = <T>(m: Map<string, T[]>, k: string, v: T) => m.set(k, [...(m.get(k) ?? []), v]);
@@ -174,6 +175,7 @@ const readEvents = (events: readonly FarmEvent[]): Override => {
     else if (e.kind === 'practice') {
       o.practices.set(e.plotId, (o.practices.get(e.plotId) ?? 0) + 1);
       const litres = Number((e.body as { litresSaved?: number }).litresSaved ?? 0);
+      if ((e.body as { practice?: string }).practice === 'skip_before_rain') o.skips.set(e.plotId, (o.skips.get(e.plotId) ?? 0) + 1);
       if (litres > 0) o.practiceLitres.set(e.plotId, (o.practiceLitres.get(e.plotId) ?? 0) + litres);
     }
   }
@@ -194,7 +196,8 @@ export function generateSeason(
   events: readonly FarmEvent[] = [],
   seed = 'niphad-2026',
 ): Season {
-  const o = readEvents(events);
+  // Looking back at an earlier day shows what was known then, so later events are left out.
+  const o = readEvents(events.filter((e) => e.on <= today));
   const plots: PlotState[] = [];
   const lots: Lot[] = [];
   const days: string[] = [];
@@ -295,6 +298,10 @@ export function generateSeason(
       expectedPicking: pickStart,
       expectedCrates,
       litresSaved: Math.round(litresSaved + (o.practiceLitres.get(plot.id) ?? 0)),
+      skipped: {
+        done: (o.skips.get(plot.id) ?? 0) + logged.filter((l) => l.skipped).length,
+        of: (o.skips.get(plot.id) ?? 0) + logged.length,
+      },
       streak: o.practices.get(plot.id) ?? (n % 7 === 0 ? 3 : 0),
     });
   }
@@ -407,10 +414,11 @@ export const diffSeasons = (before: Season, after: Season): string[] => {
     if (a.disease - b.disease > 0.03) worse += 1;
     yieldDelta += a.expectedCrates - b.expectedCrates;
     if (b.safeToPickFrom !== a.safeToPickFrom && a.safeToPickFrom) {
-      out.push(`${a.plot.village}, gat ${a.plot.gat}: cannot be sold before ${a.safeToPickFrom} — the waiting period on the spray`);
+      // These lines are shown to the officer, so they name the village and never the plot.
+      out.push(`A plot in ${a.plot.village} cannot be picked before ${a.safeToPickFrom}: the waiting period on its spray`);
     }
     if (a.litresSaved - b.litresSaved > 1000) {
-      out.push(`${Math.round((a.litresSaved - b.litresSaved) / 1000)} kilolitres stayed in the ground on gat ${a.plot.gat}`);
+      out.push(`${Math.round((a.litresSaved - b.litresSaved) / 1000)} kilolitres stayed in the ground in ${a.plot.village}`);
     }
   }
   const cellsBefore = new Map(before.cells.map((c) => [c.id, c.level]));
@@ -423,7 +431,7 @@ export const diffSeasons = (before: Season, after: Season): string[] => {
   const b2 = new Map(before.bookings.map((b) => [b.id, b.status]));
   for (const b of after.bookings) {
     const was = b2.get(b.id);
-    if (was !== b.status) out.push(`Transport ${b.id.slice(-4)}: ${was ?? 'new'} → ${b.status}`);
+    if (was !== b.status) out.push(was ? `A place on a vehicle went from ${was} to ${b.status}` : `A place on a vehicle was ${b.status}`);
   }
   return out;
 };
