@@ -1,50 +1,67 @@
 [
   {
     "id": "01-open",
-    "say": "This is Dhaga. One thread from leaf to mandi. A working prototype for Niphad taluka in Nashik, answering six problem statements with one farmer record instead of six separate apps. Everything here is live: real OpenStreetMap geography, real weather, and a leaf model running inside the browser with no server."
+    "title": "Dhaga",
+    "say": "This is Dhaga. One thread from leaf to mandi. It is a working prototype for Niphad taluka in Nashik, answering six problem statements with one farmer record, instead of six separate apps. The map, the weather and the pesticide doses are real. The farmers and the market prices are demo data, and the app says which is which. There is no server. Everything you will see runs inside the browser."
   },
   {
-    "id": "02-today",
-    "say": "Kavita Shelke. One point two acres of tomato, sown in July. The strip across the top is her whole season as a single thread, with a knot for every scan, spray, watering and sale. Drag it to any day and the entire product recomputes to what was known then. Below it, one card — not a feed. The single most urgent thing today, with the reason attached."
+    "id": "02-dashboard",
+    "title": "The officer's dashboard",
+    "say": "The extension officer starts here, with one dashboard for the whole taluka. Outbreaks, questions waiting, crates coming due, free space on trucks, and water saved. The list on the right shows what needs attention today, and every line opens the screen behind it. The sidebar holds the rest: the field map, weather, mandi rates, lots, warnings, crop protection and schemes."
   },
   {
-    "id": "03-scan",
-    "say": "She photographs a spotted leaf. There is no signal in the orchard, and it does not matter. The model runs on the handset itself in eighty milliseconds, and returns the disease, a calibrated confidence, what else it considered, and a heat map of where it was actually looking."
+    "id": "03-today",
+    "title": "The farmer's day",
+    "say": "Now the farmer. Kavita Shelke grows one point two acres of tomato. The strip at the top is her whole season as a single thread, with a knot for every scan, spray, watering and sale. Drag it back, and the app shows what was known on that day. Below it is one card, not a feed: the most urgent thing today, with the reason, and the hours to spray in."
   },
   {
-    "id": "04-honest",
-    "say": "And here is the number most demos leave out. Ninety six percent on lab photographs. Twenty six percent on real field photographs it has never seen. We publish that gap inside the app instead of hiding it, so below seventy percent the app names nothing and sends the photograph to the extension officer rather than guessing."
+    "id": "04-scan",
+    "title": "Leaf scan, on the phone",
+    "say": "She photographs a spotted leaf. There is no signal in the field, and it does not matter. The model runs on the phone itself, in a fraction of a second. It returns the disease, how sure it is, what else it considered, and, in purple, where it was looking."
   },
   {
-    "id": "05-advice",
-    "say": "When it is confident, the advice is specific. Azoxystrobin, two hundred and two millilitres for her acreage, in the dry window at three this afternoon — four dry hours, wind eleven kilometres an hour, from the live forecast. Waiting period three days. Every dose and waiting period is copied from the Government of India's registered label lists, with the source line recorded. No language model touches that path."
+    "id": "05-honest",
+    "title": "How good is it, honestly",
+    "say": "And here is the number most demos leave out. Ninety six percent on lab photographs, but only twenty two percent on real field photographs it has never seen. The leaf model is the weakest part of this prototype. It needs retraining on correctly labelled field photographs before any farmer relies on it. So the app tells her to confirm with the extension officer first."
   },
   {
-    "id": "06-market",
-    "say": "And that waiting period is not just text. It has already reached her Market screen, where both lots are blocked from sale until the twentieth. The scan changed the logistics, through the record, with no code connecting the two."
+    "id": "06-advice",
+    "title": "The dose, from the government label",
+    "say": "The dose does not come from the model. Azoxystrobin, two hundred and forty three millilitres for her plot, and a waiting period of three days. Every dose is copied from the Government of India's registered label lists, with the source recorded, and no language model touches it. She taps, I sprayed this."
   },
   {
-    "id": "07-board",
-    "say": "The other surface: the taluka board, for the extension officer. Deliberately the opposite design — dark, dense, built for a desk. The boundary, twenty six villages and the canals are real. Her scan arrived here, but notice what it became: one report inside a two kilometre cell. The officer can act on a pocket of disease without being able to name whose field it is."
+    "id": "07-market",
+    "title": "Selling and transport",
+    "say": "That waiting period is already on her Market screen. Do not pick before the twenty first. One lot is clear to sell. The other was picked too soon after a spray, so it is held back. When she books space on a truck, she sees what she pays, what the driver gets, and the platform's share, before she agrees."
   },
   {
-    "id": "08-spread",
-    "say": "The hatching is the forecast — a plume on the same grid, stepped hour by hour on live wind and rain. Spores release only where leaves are wet and land where the next cell is receptive. Drag the slider through seventy two hours. The panel names the villages downwind and the hour it reaches them, and one tap warns them, before anything shows on their leaves."
+    "id": "08-radar",
+    "title": "Pest radar",
+    "say": "Back to the officer. Her scan has reached the pest radar too, but look at what it became: one report inside a two kilometre cell. The officer can act on a pocket of disease without seeing whose field it is. The boundary, the villages, the rivers and the canals are real."
   },
   {
-    "id": "09-ask",
-    "say": "Back on the phone, she asks in Marathi why her spray failed. The answer is built from her own record: you sprayed on the thirteenth of August, and three point three millimetres of rain fell before it had dried. The evidence is listed underneath. When the router is not confident, it escalates instead of guessing."
+    "id": "09-spread",
+    "title": "Where it could spread",
+    "say": "The hatching is the spread forecast: where spores could travel in the next seventy two hours, worked out hour by hour from recorded wind and rain. Drag the slider through those hours. The panel names the villages downwind, and how soon it could reach them. One tap logs a warning for all six."
   },
   {
-    "id": "10-grow",
-    "say": "The practice layer measures rather than gamifies — kilolitres actually kept in the ground by skipping a watering before rain that then fell. We left out the leaderboard deliberately: ranking neighbours on water, in a village sharing one aquifer, is not our call. Schemes appear only when this plot's record makes them claimable."
+    "id": "10-ask",
+    "title": "Asking in Marathi",
+    "say": "On the phone, she asks in Marathi why her spray failed. The answer comes from her own record: sprayed on the eleventh of August, and two point nine millimetres of rain fell within three hours. The evidence is listed underneath. When the app is not sure, it does not guess. The question waits here, in the officer's queue."
   },
   {
-    "id": "11-transport",
-    "say": "Finally the harvest. Booking holds kilograms against one named vehicle and shows all three numbers before she commits: what she pays, what the driver gets, the platform's share. It cannot double-book on a retry, and it refuses outright if the fare moved after she agreed."
+    "id": "11-tools",
+    "title": "The officer's other tools",
+    "say": "The officer also gets the dry hours for spraying over the next three days, every lot with each handover and any weight that went missing, and a searchable list of registered doses."
   },
   {
-    "id": "12-close",
-    "say": "One record, two surfaces, six problem statements, and one rule underneath: nothing derived is ever stored. That is why a leaf photographed offline becomes a warning in the next village, a changed picking date, and a blocked lot — without any of those features knowing the others exist. Dhaga, by Team Outliers. Thank you."
+    "id": "12-grow",
+    "title": "Good practice, measured",
+    "say": "The practice screen measures, instead of handing out points: five kilolitres of water kept in the ground, by skipping a watering before rain. There is no leaderboard, on purpose, because the whole village draws on one aquifer."
+  },
+  {
+    "id": "13-close",
+    "title": "One record, two views",
+    "say": "One record, two views, six problem statements, and one rule underneath: nothing derived is ever stored. That is why a single leaf photograph becomes a dose, a picking date, and a report on the officer's map. Dhaga, by Team Outliers. Thank you."
   }
 ]
